@@ -1,0 +1,36 @@
+cmake_minimum_required(VERSION 3.18)
+project(nat_quic_test CXX)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+
+set(LSQUIC_LIBSSL "BORINGSSL")
+set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
+set(BORINGSSL_LIB_ssl ssl)
+set(BORINGSSL_LIB_crypto crypto)
+set(EVENT_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/third_party/libevent/include;${CMAKE_BINARY_DIR}/third_party/libevent/include")
+set(EVENT_LIB event)
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static libs" FORCE)
+set(LSQUIC_BIN ON CACHE BOOL "Build example binaries of lsquic" FORCE)
+set(NO_TESTS ON CACHE BOOL "Disable libjuice tests" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "Disable boringssl tests" FORCE)
+set(LSQUIC_TESTS OFF CACHE BOOL "Disable lsquic unit tests" FORCE)
+set(EVENT__FORCE_KQUEUE_CHECK ON CACHE BOOL "Force kqueue check" FORCE)
+set(EVENT__DISABLE_SAMPLES ON CACHE BOOL "Disable libevent samples" FORCE)
+set(EVENT__DISABLE_TESTS ON CACHE BOOL "Disable libevent tests" FORCE)
+set(EVENT__DISABLE_BENCHMARK ON CACHE BOOL "Disable libevent benchmarks" FORCE)
+set(EVENT__DISABLE_REGRESS ON CACHE BOOL "Disable libevent regress tests" FORCE)
+set(EVENT__LIBRARY_TYPE STATIC CACHE STRING "Build libevent static only" FORCE)
+
+add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
+
+add_subdirectory(third_party/libjuice)
+add_subdirectory(third_party/libevent)
+add_subdirectory(third_party/boringssl)
+add_subdirectory(third_party/lsquic)
+
+add_executable(nat_quic_test src/nat_quic_test.cc)
+target_include_directories(nat_quic_test PRIVATE third_party/libjuice/include third_party/lsquic/include)
+target_link_libraries(nat_quic_test PRIVATE juice-static lsquic ssl crypto z pthread)

@@ -1,0 +1,15 @@
+[submodule "third_party/boringssl"]
+	path = third_party/boringssl
+	url = https://boringssl.googlesource.com/boringssl
+[submodule "third_party/libevent"]
+	path = third_party/libevent
+	url = https://github.com/libevent/libevent.git
+[submodule "third_party/libjuice"]
+	path = third_party/libjuice
+	url = https://github.com/paullouisageneau/libjuice.git
+[submodule "third_party/lsquic"]
+	path = third_party/lsquic
+	url = https://github.com/litespeedtech/lsquic.git
+[submodule "third_party/websocketpp"]
+	path = third_party/websocketpp
+	url = https://github.com/zaphoyd/websocketpp.git
