@@ -1,30 +1,71 @@
 cmake_minimum_required(VERSION 3.18)
-project(nat_quic_test CXX)
+project(quic_test CXX)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Set lsquic to use boringssl
 set(LSQUIC_LIBSSL "BORINGSSL")
 set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
 set(BORINGSSL_LIB_ssl ssl)
 set(BORINGSSL_LIB_crypto crypto)
-set(EVENT_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/third_party/libevent/include;${CMAKE_BINARY_DIR}/third_party/libevent/include")
+set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
+                      ${CMAKE_BINARY_DIR}/third_party/libevent/include
+)
 set(EVENT_LIB event)
 
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static libs" FORCE)
-set(LSQUIC_BIN ON CACHE BOOL "Build example binaries of lsquic" FORCE)
-set(NO_TESTS ON CACHE BOOL "Disable libjuice tests" FORCE)
-set(BUILD_TESTING OFF CACHE BOOL "Disable boringssl tests" FORCE)
-set(LSQUIC_TESTS OFF CACHE BOOL "Disable lsquic unit tests" FORCE)
-set(EVENT__FORCE_KQUEUE_CHECK ON CACHE BOOL "Force kqueue check" FORCE)
-set(EVENT__DISABLE_SAMPLES ON CACHE BOOL "Disable libevent samples" FORCE)
-set(EVENT__DISABLE_TESTS ON CACHE BOOL "Disable libevent tests" FORCE)
-set(EVENT__DISABLE_BENCHMARK ON CACHE BOOL "Disable libevent benchmarks" FORCE)
-set(EVENT__DISABLE_REGRESS ON CACHE BOOL "Disable libevent regress tests" FORCE)
-set(EVENT__LIBRARY_TYPE STATIC CACHE STRING "Build libevent static only" FORCE)
+# cmake-format: off
+# Not work
+# add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
+# cmake-format: on
 
-add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
+set(BUILD_SHARED_LIBS
+    OFF
+    CACHE BOOL "Build static libs" FORCE
+)
+set(LSQUIC_BIN
+    ON
+    CACHE BOOL "Build example binaries of lsquic" FORCE
+)
+set(NO_TESTS
+    ON
+    CACHE BOOL "Disable libjuice tests" FORCE
+)
+set(BUILD_TESTING
+    OFF
+    CACHE BOOL "Disable boringssl tests" FORCE
+)
+set(LSQUIC_TESTS
+    OFF
+    CACHE BOOL "Disable lsquic unit tests" FORCE
+)
+set(EVENT__FORCE_KQUEUE_CHECK
+    ON
+    CACHE BOOL "Force kqueue check" FORCE
+)
+set(EVENT__DISABLE_SAMPLES
+    ON
+    CACHE BOOL "Disable libevent samples" FORCE
+)
+set(EVENT__DISABLE_TESTS
+    ON
+    CACHE BOOL "Disable libevent tests" FORCE
+)
+set(EVENT__DISABLE_BENCHMARK
+    ON
+    CACHE BOOL "Disable libevent benchmarks" FORCE
+)
+set(EVENT__DISABLE_REGRESS
+    ON
+    CACHE BOOL "Disable libevent regress tests" FORCE
+)
+set(EVENT__LIBRARY_TYPE
+    STATIC
+    CACHE STRING "Build libevent static only" FORCE
+)
 
 add_subdirectory(third_party/libjuice)
 add_subdirectory(third_party/libevent)
@@ -32,5 +73,43 @@ add_subdirectory(third_party/boringssl)
 add_subdirectory(third_party/lsquic)
 
 add_executable(nat_quic_test src/nat_quic_test.cc)
-target_include_directories(nat_quic_test PRIVATE third_party/libjuice/include third_party/lsquic/include)
-target_link_libraries(nat_quic_test PRIVATE juice-static lsquic ssl crypto z pthread)
+target_include_directories(
+  nat_quic_test PRIVATE third_party/libjuice/include third_party/lsquic/include
+)
+target_link_libraries(
+  nat_quic_test PRIVATE juice-static lsquic ssl crypto z pthread
+)
+
+add_executable(ws_echo_server src/ws_echo_server.cc)
+target_include_directories(
+  ws_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
+                         third_party/cxxopts/include
+)
+target_compile_definitions(ws_echo_server PRIVATE ASIO_STANDALONE)
+target_link_libraries(ws_echo_server PRIVATE pthread)
+
+add_executable(ws_echo_client src/ws_echo_client.cc)
+target_include_directories(
+  ws_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
+                         third_party/cxxopts/include
+)
+target_compile_definitions(ws_echo_client PRIVATE ASIO_STANDALONE)
+target_link_libraries(ws_echo_client PRIVATE pthread)
+
+add_executable(wss_echo_server src/wss_echo_server.cc)
+target_include_directories(
+  wss_echo_server
+  PRIVATE third_party/websocketpp third_party/asio/asio/include
+          third_party/boringssl/include third_party/cxxopts/include
+)
+target_compile_definitions(wss_echo_server PRIVATE ASIO_STANDALONE)
+target_link_libraries(wss_echo_server PRIVATE ssl crypto pthread)
+
+add_executable(wss_echo_client src/wss_echo_client.cc)
+target_include_directories(
+  wss_echo_client
+  PRIVATE third_party/websocketpp third_party/asio/asio/include
+          third_party/boringssl/include third_party/cxxopts/include
+)
+target_compile_definitions(wss_echo_client PRIVATE ASIO_STANDALONE)
+target_link_libraries(wss_echo_client PRIVATE ssl crypto pthread)

@@ -1,0 +1,17 @@
+# Defines the Chromium style for automatic reformatting.
+# http://clang.llvm.org/docs/ClangFormatStyleOptions.html
+BasedOnStyle: Chromium
+
+IncludeCategories:
+  - Regex:           '^<.*\.h>'
+    Priority:        -2
+    CaseSensitive:   false
+  - Regex:           '^<.*'
+    Priority:        -1
+    CaseSensitive:   false
+  - Regex:           '.*'
+    Priority:        1
+    CaseSensitive:   false
+
+Standard: c++17
+SpacesInAngles: Never
