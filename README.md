@@ -1,10 +1,10 @@
-# nat_quic_test
+# quic_test
 
 A local NAT traversal and QUIC test workspace. It builds a simple test app that performs UDP hole punching and then exchanges data over QUIC.
 
 ## Prerequisites
 
-- macOS with CMake ≥ 3.18 and Clang
+- CMake ≥ 3.18
 - Submodules initialized for LSQUIC (ls-qpack, lshpack):
   - `git submodule update --init --recursive`
 
