@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.18)
-project(quic_test CXX)
+project(quic_test C CXX)
 
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Set lsquic to use boringssl
 set(LSQUIC_LIBSSL "BORINGSSL")
@@ -21,6 +21,9 @@ set(EVENT_LIB event)
 # Not work
 # add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
 # cmake-format: on
+
+# Add pjsip cmake module path
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
 
 set(BUILD_SHARED_LIBS
     OFF
@@ -66,11 +69,22 @@ set(EVENT__LIBRARY_TYPE
     STATIC
     CACHE STRING "Build libevent static only" FORCE
 )
+set(PJNATH_WITH_UPNP
+    OFF
+    CACHE BOOL "Enable UPnP support" FORCE
+)
+set(PJLIB_WITH_SSL
+    ""
+    CACHE STRING "Disable pjlib SSL" FORCE
+)
 
 add_subdirectory(third_party/libjuice)
 add_subdirectory(third_party/libevent)
 add_subdirectory(third_party/boringssl)
 add_subdirectory(third_party/lsquic)
+add_subdirectory(third_party/pjsip/pjlib)
+add_subdirectory(third_party/pjsip/pjlib-util)
+add_subdirectory(third_party/pjsip/pjnath)
 
 add_executable(nat_quic_test src/nat_quic_test.cc)
 target_include_directories(
@@ -113,3 +127,11 @@ target_include_directories(
 )
 target_compile_definitions(wss_echo_client PRIVATE ASIO_STANDALONE)
 target_link_libraries(wss_echo_client PRIVATE ssl crypto pthread)
+
+add_executable(pjnath_demo src/pjnath_demo.cc)
+target_include_directories(
+  pjnath_demo
+  PRIVATE third_party/pjsip/pjlib/include third_party/pjsip/pjlib-util/include
+          third_party/pjsip/pjnath/include
+)
+target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)

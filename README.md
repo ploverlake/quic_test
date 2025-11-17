@@ -19,6 +19,7 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 - `third_party/websocketpp/` WebSocket library (header-only); echo clients/servers use standalone Asio — v0.8.2
 - `third_party/asio/` Asio (header-only) for WebSocketpp — v1.32.0; builds define `ASIO_STANDALONE`
 - `third_party/cxxopts/` cxxopts (header-only) — v3.3.1
+- `third_party/pjsip/` only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
 
 ### Targets
 
@@ -79,6 +80,17 @@ Build enables LSQUIC demo binaries (require libevent):
 ```
 
 Type a line and press Enter to see echo.
+
+## PJNATH Demo
+
+- Minimal standalone `pjnath` demo performs STUN binding and simulates two peers in one process to attempt local hairpin punching.
+- Usage:
+
+```bash
+./build/pjnath_demo
+```
+
+- The demo creates two UDP transports bound to different local ports, gets their `mapped=` via STUN, then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
 
 ## Common Build Toggles
 
