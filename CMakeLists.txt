@@ -99,7 +99,9 @@ target_include_directories(
   ws_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
                          third_party/cxxopts/include
 )
-target_compile_definitions(ws_echo_server PRIVATE ASIO_STANDALONE)
+target_compile_definitions(
+  ws_echo_server PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
+)
 target_link_libraries(ws_echo_server PRIVATE pthread)
 
 add_executable(ws_echo_client src/ws_echo_client.cc)
@@ -107,7 +109,9 @@ target_include_directories(
   ws_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
                          third_party/cxxopts/include
 )
-target_compile_definitions(ws_echo_client PRIVATE ASIO_STANDALONE)
+target_compile_definitions(
+  ws_echo_client PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
+)
 target_link_libraries(ws_echo_client PRIVATE pthread)
 
 add_executable(wss_echo_server src/wss_echo_server.cc)
@@ -116,7 +120,9 @@ target_include_directories(
   PRIVATE third_party/websocketpp third_party/asio/asio/include
           third_party/boringssl/include third_party/cxxopts/include
 )
-target_compile_definitions(wss_echo_server PRIVATE ASIO_STANDALONE)
+target_compile_definitions(
+  wss_echo_server PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
+)
 target_link_libraries(wss_echo_server PRIVATE ssl crypto pthread)
 
 add_executable(wss_echo_client src/wss_echo_client.cc)
@@ -125,7 +131,9 @@ target_include_directories(
   PRIVATE third_party/websocketpp third_party/asio/asio/include
           third_party/boringssl/include third_party/cxxopts/include
 )
-target_compile_definitions(wss_echo_client PRIVATE ASIO_STANDALONE)
+target_compile_definitions(
+  wss_echo_client PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
+)
 target_link_libraries(wss_echo_client PRIVATE ssl crypto pthread)
 
 add_executable(pjnath_demo src/pjnath_demo.cc)

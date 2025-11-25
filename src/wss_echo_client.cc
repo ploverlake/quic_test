@@ -6,34 +6,30 @@
 
 typedef websocketpp::client<websocketpp::config::asio_tls_client> client;
 
-using websocketpp::lib::bind;
-using websocketpp::lib::placeholders::_1;
-using websocketpp::lib::placeholders::_2;
-
 typedef websocketpp::lib::shared_ptr<websocketpp::lib::asio::ssl::context>
     context_ptr;
 
 void on_open(client* c,
              websocketpp::connection_hdl hdl,
              const std::string& msg) {
-  c->send(hdl, msg, websocketpp::frame::opcode::text);
+  websocketpp::lib::error_code ec;
+  c->send(hdl, msg, websocketpp::frame::opcode::text, ec);
 }
 
 void on_message(client* c,
                 websocketpp::connection_hdl hdl,
                 client::message_ptr msg) {
   std::cout << msg->get_payload() << std::endl;
-  c->close(hdl, websocketpp::close::status::normal, "");
+  websocketpp::lib::error_code ec;
+  c->close(hdl, websocketpp::close::status::normal, "", ec);
 }
 
 context_ptr on_tls_init() {
   namespace asio = websocketpp::lib::asio;
   context_ptr ctx = websocketpp::lib::make_shared<asio::ssl::context>(
       asio::ssl::context::sslv23);
-  try {
-    ctx->set_verify_mode(asio::ssl::verify_none);
-  } catch (std::exception&) {
-  }
+  asio::error_code ec;
+  ctx->set_verify_mode(asio::ssl::verify_none, ec);
   return ctx;
 }
 
@@ -67,10 +63,14 @@ int main(int argc, char* argv[]) {
   std::string msg = result["message"].as<std::string>();
   client c;
   c.clear_access_channels(websocketpp::log::alevel::all);
-  c.init_asio();
-  c.set_tls_init_handler(bind(&on_tls_init));
-  c.set_open_handler(bind(&on_open, &c, _1, msg));
-  c.set_message_handler(bind(&on_message, &c, _1, _2));
+  websocketpp::lib::error_code init_ec;
+  c.init_asio(init_ec);
+  c.set_tls_init_handler(websocketpp::lib::bind(&on_tls_init));
+  c.set_open_handler(websocketpp::lib::bind(
+      &on_open, &c, websocketpp::lib::placeholders::_1, msg));
+  c.set_message_handler(websocketpp::lib::bind(
+      &on_message, &c, websocketpp::lib::placeholders::_1,
+      websocketpp::lib::placeholders::_2));
   websocketpp::lib::error_code ec;
   client::connection_ptr con = c.get_connection(uri, ec);
   if (ec) {
