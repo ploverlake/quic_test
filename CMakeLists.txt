@@ -150,3 +150,22 @@ target_include_directories(
           third_party/pjsip/pjnath/include
 )
 target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
+
+add_library(p2p_transport src/p2p_transport/p2p_transport.cc)
+target_include_directories(
+  p2p_transport
+  PUBLIC ${CMAKE_SOURCE_DIR}/include
+  PRIVATE third_party/libjuice/include third_party/lsquic/include
+          third_party/boringssl/include
+)
+target_link_libraries(
+  p2p_transport PRIVATE juice-static lsquic ssl crypto z pthread
+)
+
+add_executable(pt_send src/examples/pt_send.cc)
+target_include_directories(pt_send PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(pt_send PRIVATE p2p_transport)
+
+add_executable(pt_recv src/examples/pt_recv.cc)
+target_include_directories(pt_recv PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(pt_recv PRIVATE p2p_transport)
