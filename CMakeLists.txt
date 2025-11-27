@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
+# Language standard
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -77,6 +78,13 @@ set(PJLIB_WITH_SSL
     ""
     CACHE STRING "Disable pjlib SSL" FORCE
 )
+set(LIBUV_BUILD_SHARED
+    OFF
+    CACHE BOOL "Build libuv shared library" FORCE
+)
+
+# C++ compile definitions
+add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
 
 add_subdirectory(third_party/libjuice)
 add_subdirectory(third_party/libevent)
@@ -85,13 +93,24 @@ add_subdirectory(third_party/lsquic)
 add_subdirectory(third_party/pjsip/pjlib)
 add_subdirectory(third_party/pjsip/pjlib-util)
 add_subdirectory(third_party/pjsip/pjnath)
+add_subdirectory(third_party/libuv)
 
-add_executable(nat_quic_test src/nat_quic_test.cc)
+add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
 target_include_directories(
-  nat_quic_test PRIVATE third_party/libjuice/include third_party/lsquic/include
+  juice_lsquic_test
+  PRIVATE third_party/libjuice/include third_party/lsquic/include
+          third_party/boringssl/include third_party/libuv/include
+          third_party/cxxopts/include
 )
 target_link_libraries(
-  nat_quic_test PRIVATE juice-static lsquic ssl crypto z pthread
+  juice_lsquic_test
+  PRIVATE juice-static
+          lsquic
+          ssl
+          crypto
+          z
+          uv_a
+          pthread
 )
 
 add_executable(ws_echo_server src/ws_echo_server.cc)
@@ -99,18 +118,12 @@ target_include_directories(
   ws_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
                          third_party/cxxopts/include
 )
-target_compile_definitions(
-  ws_echo_server PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
-)
 target_link_libraries(ws_echo_server PRIVATE pthread)
 
 add_executable(ws_echo_client src/ws_echo_client.cc)
 target_include_directories(
   ws_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
                          third_party/cxxopts/include
-)
-target_compile_definitions(
-  ws_echo_client PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
 )
 target_link_libraries(ws_echo_client PRIVATE pthread)
 
@@ -120,9 +133,6 @@ target_include_directories(
   PRIVATE third_party/websocketpp third_party/asio/asio/include
           third_party/boringssl/include third_party/cxxopts/include
 )
-target_compile_definitions(
-  wss_echo_server PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
-)
 target_link_libraries(wss_echo_server PRIVATE ssl crypto pthread)
 
 add_executable(wss_echo_client src/wss_echo_client.cc)
@@ -130,9 +140,6 @@ target_include_directories(
   wss_echo_client
   PRIVATE third_party/websocketpp third_party/asio/asio/include
           third_party/boringssl/include third_party/cxxopts/include
-)
-target_compile_definitions(
-  wss_echo_client PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
 )
 target_link_libraries(wss_echo_client PRIVATE ssl crypto pthread)
 

@@ -12,18 +12,19 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 
 ### Dependencies
 
-- `third_party/libjuice/` ICE library (UDP hole punching) — v1.7.0
-- `third_party/lsquic/` QUIC library + demo apps — v4.3.2
-- `third_party/libevent/` event loop for LSQUIC demos — master
-- `third_party/boringssl/` TLS for LSQUIC IETF mode — v0.20251110.0
-- `third_party/websocketpp/` WebSocket library (header-only); echo clients/servers use standalone Asio — v0.8.2
 - `third_party/asio/` Asio (header-only) for WebSocketpp — v1.32.0; builds define `ASIO_STANDALONE`
+- `third_party/boringssl/` TLS for LSQUIC IETF mode — v0.20251110.0
 - `third_party/cxxopts/` cxxopts (header-only) — v3.3.1
+- `third_party/libevent/` event loop for LSQUIC demos — master
+- `third_party/libjuice/` ICE library (UDP hole punching) — v1.7.0
+- `third_party/libuv/` cross‑platform event loop — v1.51.0
+- `third_party/lsquic/` QUIC library + demo apps — v4.3.2
 - `third_party/pjsip/` only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
+- `third_party/websocketpp/` WebSocket library (header-only); echo clients/servers use standalone Asio — v0.8.2
 
 ### Targets
 
-- `src/nat_quic_test.cc` Combined hole-punch + QUIC test
+- `src/juice_lsquic_test.cc` NAT hole‑punch (libjuice) + QUIC over libuv
 - `src/ws_echo_server.cc` WebSocket echo server (ws, port 9002)
 - `src/ws_echo_client.cc` WebSocket echo client (ws)
 - `src/wss_echo_server.cc` WebSocket echo server (wss, CLI-configured port)
