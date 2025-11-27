@@ -1,17 +1,41 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
+# Language standard
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Set lsquic to use boringssl
-set(LSQUIC_LIBSSL "BORINGSSL")
-set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
-set(BORINGSSL_LIB_ssl ssl)
-set(BORINGSSL_LIB_crypto crypto)
+# OpenSSL selection
+option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
+
+if (USE_OPENSSL)
+  find_package(OpenSSL REQUIRED)
+
+  # # Variables for lsquic
+  set(LSQUIC_LIBSSL "OPENSSL")
+  set(SSLLIB_INCLUDE ${OPENSSL_INCLUDE_DIR})
+  set(LIBSSL_LIB ${OPENSSL_INCLUDE_DIR}/../lib)
+
+  # Canonical variables for examples
+  set(CURRENT_SSL_INCLUDES ${OPENSSL_INCLUDE_DIR})
+  set(CURRENT_SSL_LIB_ssl OpenSSL::SSL)
+  set(CURRENT_SSL_LIB_crypto OpenSSL::Crypto)
+else ()
+  # Use bundled BoringSSL, variables for lsquic
+  set(LSQUIC_LIBSSL "BORINGSSL")
+  set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
+  set(BORINGSSL_LIB_ssl ssl)
+  set(BORINGSSL_LIB_crypto crypto)
+
+  # Canonical variables for examples
+  set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
+  set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
+  set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
+endif ()
+
 set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
                       ${CMAKE_BINARY_DIR}/third_party/libevent/include
 )
@@ -39,7 +63,7 @@ set(NO_TESTS
 )
 set(BUILD_TESTING
     OFF
-    CACHE BOOL "Disable boringssl tests" FORCE
+    CACHE BOOL "Disable tests" FORCE
 )
 set(LSQUIC_TESTS
     OFF
@@ -77,30 +101,48 @@ set(PJLIB_WITH_SSL
     ""
     CACHE STRING "Disable pjlib SSL" FORCE
 )
+set(LIBUV_BUILD_SHARED
+    OFF
+    CACHE BOOL "Build libuv shared library" FORCE
+)
+
+# C++ compile definitions
+add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
+
+if (NOT USE_OPENSSL)
+  add_subdirectory(third_party/boringssl)
+endif ()
 
 add_subdirectory(third_party/libjuice)
 add_subdirectory(third_party/libevent)
-add_subdirectory(third_party/boringssl)
 add_subdirectory(third_party/lsquic)
 add_subdirectory(third_party/pjsip/pjlib)
 add_subdirectory(third_party/pjsip/pjlib-util)
 add_subdirectory(third_party/pjsip/pjnath)
+add_subdirectory(third_party/libuv)
 
-add_executable(nat_quic_test src/nat_quic_test.cc)
+add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
 target_include_directories(
-  nat_quic_test PRIVATE third_party/libjuice/include third_party/lsquic/include
+  juice_lsquic_test
+  PRIVATE third_party/libjuice/include third_party/lsquic/include
+          ${CURRENT_SSL_INCLUDES} third_party/libuv/include
+          third_party/cxxopts/include
 )
 target_link_libraries(
-  nat_quic_test PRIVATE juice-static lsquic ssl crypto z pthread
+  juice_lsquic_test
+  PRIVATE juice-static
+          lsquic
+          ${CURRENT_SSL_LIB_ssl}
+          ${CURRENT_SSL_LIB_crypto}
+          z
+          uv_a
+          pthread
 )
 
 add_executable(ws_echo_server src/ws_echo_server.cc)
 target_include_directories(
   ws_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
                          third_party/cxxopts/include
-)
-target_compile_definitions(
-  ws_echo_server PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
 )
 target_link_libraries(ws_echo_server PRIVATE pthread)
 
@@ -109,32 +151,27 @@ target_include_directories(
   ws_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
                          third_party/cxxopts/include
 )
-target_compile_definitions(
-  ws_echo_client PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
-)
 target_link_libraries(ws_echo_client PRIVATE pthread)
 
 add_executable(wss_echo_server src/wss_echo_server.cc)
 target_include_directories(
-  wss_echo_server
-  PRIVATE third_party/websocketpp third_party/asio/asio/include
-          third_party/boringssl/include third_party/cxxopts/include
+  wss_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
+                          ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
 )
-target_compile_definitions(
-  wss_echo_server PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
+target_link_libraries(
+  wss_echo_server PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
+                          pthread
 )
-target_link_libraries(wss_echo_server PRIVATE ssl crypto pthread)
 
 add_executable(wss_echo_client src/wss_echo_client.cc)
 target_include_directories(
-  wss_echo_client
-  PRIVATE third_party/websocketpp third_party/asio/asio/include
-          third_party/boringssl/include third_party/cxxopts/include
+  wss_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
+                          ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
 )
-target_compile_definitions(
-  wss_echo_client PRIVATE ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS
+target_link_libraries(
+  wss_echo_client PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
+                          pthread
 )
-target_link_libraries(wss_echo_client PRIVATE ssl crypto pthread)
 
 add_executable(pjnath_demo src/pjnath_demo.cc)
 target_include_directories(
