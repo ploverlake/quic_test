@@ -11,6 +11,16 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # OpenSSL selection
 option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
 
+# Build iOS static third_party libs only
+option(BUILD_IOS_STATIC "Build iOS static third_party libs only" OFF)
+
+if (BUILD_IOS_STATIC)
+  set(USE_OPENSSL
+      OFF
+      CACHE BOOL "Use OpenSSL instead of bundled BoringSSL" FORCE
+  )
+endif ()
+
 if (USE_OPENSSL)
   find_package(OpenSSL REQUIRED)
 
@@ -45,9 +55,6 @@ set(EVENT_LIB event)
 # Not work
 # add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
 # cmake-format: on
-
-# Add pjsip cmake module path
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
 
 set(BUILD_SHARED_LIBS
     OFF
@@ -106,77 +113,95 @@ set(LIBUV_BUILD_SHARED
     CACHE BOOL "Build libuv shared library" FORCE
 )
 
-# C++ compile definitions
-add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
-
-if (NOT USE_OPENSSL)
+if (BUILD_IOS_STATIC)
+  set(LSQUIC_BIN
+      OFF
+      CACHE BOOL "Build example binaries of lsquic" FORCE
+  )
   add_subdirectory(third_party/boringssl)
+  add_subdirectory(third_party/libjuice)
+  add_subdirectory(third_party/lsquic)
+  add_subdirectory(third_party/libuv)
+else ()
+  # Add pjsip cmake module path
+  list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
+
+  if (NOT USE_OPENSSL)
+    add_subdirectory(third_party/boringssl)
+  endif ()
+  add_subdirectory(third_party/libjuice)
+  add_subdirectory(third_party/libevent)
+  add_subdirectory(third_party/lsquic)
+  add_subdirectory(third_party/pjsip/pjlib)
+  add_subdirectory(third_party/pjsip/pjlib-util)
+  add_subdirectory(third_party/pjsip/pjnath)
+  add_subdirectory(third_party/libuv)
+
+  # C++ compile definitions
+  add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
+
+  add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
+  target_include_directories(
+    juice_lsquic_test
+    PRIVATE third_party/libjuice/include third_party/lsquic/include
+            ${CURRENT_SSL_INCLUDES} third_party/libuv/include
+            third_party/cxxopts/include
+  )
+  target_link_libraries(
+    juice_lsquic_test
+    PRIVATE juice
+            lsquic
+            ${CURRENT_SSL_LIB_ssl}
+            ${CURRENT_SSL_LIB_crypto}
+            z
+            uv_a
+            pthread
+  )
+
+  add_executable(ws_echo_server src/ws_echo_server.cc)
+  target_include_directories(
+    ws_echo_server
+    PRIVATE third_party/websocketpp third_party/asio/asio/include
+            third_party/cxxopts/include
+  )
+  target_link_libraries(ws_echo_server PRIVATE pthread)
+
+  add_executable(ws_echo_client src/ws_echo_client.cc)
+  target_include_directories(
+    ws_echo_client
+    PRIVATE third_party/websocketpp third_party/asio/asio/include
+            third_party/cxxopts/include
+  )
+  target_link_libraries(ws_echo_client PRIVATE pthread)
+
+  add_executable(wss_echo_server src/wss_echo_server.cc)
+  target_include_directories(
+    wss_echo_server
+    PRIVATE third_party/websocketpp third_party/asio/asio/include
+            ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
+  )
+  target_link_libraries(
+    wss_echo_server PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
+                            pthread
+  )
+
+  add_executable(wss_echo_client src/wss_echo_client.cc)
+  target_include_directories(
+    wss_echo_client
+    PRIVATE third_party/websocketpp third_party/asio/asio/include
+            ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
+  )
+  target_link_libraries(
+    wss_echo_client PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
+                            pthread
+  )
+
+  add_executable(pjnath_demo src/pjnath_demo.cc)
+  target_include_directories(
+    pjnath_demo
+    PRIVATE third_party/pjsip/pjlib/include
+            third_party/pjsip/pjlib-util/include
+            third_party/pjsip/pjnath/include
+  )
+  target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
 endif ()
-
-add_subdirectory(third_party/libjuice)
-add_subdirectory(third_party/libevent)
-add_subdirectory(third_party/lsquic)
-add_subdirectory(third_party/pjsip/pjlib)
-add_subdirectory(third_party/pjsip/pjlib-util)
-add_subdirectory(third_party/pjsip/pjnath)
-add_subdirectory(third_party/libuv)
-
-add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
-target_include_directories(
-  juice_lsquic_test
-  PRIVATE third_party/libjuice/include third_party/lsquic/include
-          ${CURRENT_SSL_INCLUDES} third_party/libuv/include
-          third_party/cxxopts/include
-)
-target_link_libraries(
-  juice_lsquic_test
-  PRIVATE juice-static
-          lsquic
-          ${CURRENT_SSL_LIB_ssl}
-          ${CURRENT_SSL_LIB_crypto}
-          z
-          uv_a
-          pthread
-)
-
-add_executable(ws_echo_server src/ws_echo_server.cc)
-target_include_directories(
-  ws_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
-                         third_party/cxxopts/include
-)
-target_link_libraries(ws_echo_server PRIVATE pthread)
-
-add_executable(ws_echo_client src/ws_echo_client.cc)
-target_include_directories(
-  ws_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
-                         third_party/cxxopts/include
-)
-target_link_libraries(ws_echo_client PRIVATE pthread)
-
-add_executable(wss_echo_server src/wss_echo_server.cc)
-target_include_directories(
-  wss_echo_server PRIVATE third_party/websocketpp third_party/asio/asio/include
-                          ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
-)
-target_link_libraries(
-  wss_echo_server PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
-                          pthread
-)
-
-add_executable(wss_echo_client src/wss_echo_client.cc)
-target_include_directories(
-  wss_echo_client PRIVATE third_party/websocketpp third_party/asio/asio/include
-                          ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
-)
-target_link_libraries(
-  wss_echo_client PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
-                          pthread
-)
-
-add_executable(pjnath_demo src/pjnath_demo.cc)
-target_include_directories(
-  pjnath_demo
-  PRIVATE third_party/pjsip/pjlib/include third_party/pjsip/pjlib-util/include
-          third_party/pjsip/pjnath/include
-)
-target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
