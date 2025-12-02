@@ -3,9 +3,13 @@ project(quic_test C CXX)
 
 # Language standard
 set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Position-independent code
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # OpenSSL selection
@@ -118,6 +122,13 @@ if (BUILD_IOS_STATIC)
       OFF
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
+
+  set(CMAKE_C_VISIBILITY_PRESET hidden)
+  set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
+  set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os -g0")
+  set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os -g0")
+
   add_subdirectory(third_party/boringssl)
   add_subdirectory(third_party/libjuice)
   add_subdirectory(third_party/lsquic)

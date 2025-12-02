@@ -64,6 +64,14 @@ create_xcframework() {
     -output "$out"
 }
 
+strip_static_lib() {
+  local lib="$1"
+  if [ -f "$lib" ]; then
+    green "Strip $lib"
+    xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
+  fi
+}
+
 LIBSSL_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/boringssl/libssl.a"
 LIBSSL_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/boringssl/libssl.a"
 LIBSSL_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/boringssl/libssl.a"
@@ -105,6 +113,17 @@ make_universal "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL" "$LIBBORINGSSL_IPHONESI
 make_universal "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL" "$LIBJUICE_IPHONESIMULATOR_ARM64" "$LIBJUICE_IPHONESIMULATOR_X86_64"
 make_universal "$LIBUV_IPHONESIMULATOR_UNIVERSAL" "$LIBUV_IPHONESIMULATOR_ARM64" "$LIBUV_IPHONESIMULATOR_X86_64"
 make_universal "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL" "$LIBLSQUIC_IPHONESIMULATOR_ARM64" "$LIBLSQUIC_IPHONESIMULATOR_X86_64"
+
+# Strip final libs before packaging
+echo ""
+strip_static_lib "$LIBBORINGSSL_IPHONEOS"
+strip_static_lib "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL"
+strip_static_lib "$LIBJUICE_IPHONEOS"
+strip_static_lib "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL"
+strip_static_lib "$LIBUV_IPHONEOS"
+strip_static_lib "$LIBUV_IPHONESIMULATOR_UNIVERSAL"
+strip_static_lib "$LIBLSQUIC_IPHONEOS"
+strip_static_lib "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL"
 
 echo ""
 green "Create iOS xcframework ..."
