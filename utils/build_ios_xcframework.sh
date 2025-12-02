@@ -37,7 +37,14 @@ build_arch() {
   echo ""
 
   green "Build $name ..."
-  cmake --build "$BUILD_INTERMEDIATES_DIR/$name" -j 8 --target ssl crypto juice uv_a lsquic
+  local targets=(
+    ssl crypto
+    juice
+    lsquic
+    uv_a
+    event_core_static event_extra_static event_pthreads_static
+  )
+  cmake --build "$BUILD_INTERMEDIATES_DIR/$name" --target "${targets[@]}"
   echo ""
 }
 
@@ -72,6 +79,7 @@ strip_static_lib() {
   fi
 }
 
+# BoringSSL
 LIBSSL_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/boringssl/libssl.a"
 LIBSSL_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/boringssl/libssl.a"
 LIBSSL_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/boringssl/libssl.a"
@@ -84,22 +92,44 @@ LIBBORINGSSL_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/borin
 LIBBORINGSSL_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/boringssl/libboringssl.a"
 LIBBORINGSSL_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/boringssl/libboringssl.a"
 
+# libjuice
 LIBJUICE_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libjuice/libjuice.a"
 LIBJUICE_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libjuice/libjuice.a"
 LIBJUICE_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libjuice/libjuice.a"
 
-LIBUV_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libuv/libuv.a"
-LIBUV_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libuv/libuv.a"
-LIBUV_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libuv/libuv.a"
-
+# liblsquic
 LIBLSQUIC_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/lsquic/src/liblsquic/liblsquic.a"
 LIBLSQUIC_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/lsquic/src/liblsquic/liblsquic.a"
 LIBLSQUIC_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/lsquic/src/liblsquic/liblsquic.a"
 
+# libuv
+LIBUV_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libuv/libuv.a"
+LIBUV_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libuv/libuv.a"
+LIBUV_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libuv/libuv.a"
+
+# libevent
+LIBEVENT_CORE_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent_core.a"
+LIBEVENT_CORE_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent_core.a"
+LIBEVENT_CORE_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent_core.a"
+
+LIBEVENT_EXTRA_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent_extra.a"
+LIBEVENT_EXTRA_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent_extra.a"
+LIBEVENT_EXTRA_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent_extra.a"
+
+LIBEVENT_PTHREADS_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent_pthreads.a"
+LIBEVENT_PTHREADS_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent_pthreads.a"
+LIBEVENT_PTHREADS_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent_pthreads.a"
+
+LIBEVENT_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent.a"
+LIBEVENT_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent.a"
+LIBEVENT_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent.a"
+
+# iphonesimulator universal
 LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libboringssl.a"
 LIBJUICE_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libjuice.a"
-LIBUV_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libuv.a"
 LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/liblsquic.a"
+LIBUV_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libuv.a"
+LIBEVENT_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libevent.a"
 
 build_arch "iphoneos-arm64" "iphoneos" "arm64"
 build_arch "iphonesimulator-arm64" "iphonesimulator" "arm64"
@@ -109,10 +139,15 @@ merge_static_libs "$LIBBORINGSSL_IPHONEOS" "$LIBSSL_IPHONEOS" "$LIBCRYPTO_IPHONE
 merge_static_libs "$LIBBORINGSSL_IPHONESIMULATOR_ARM64" "$LIBSSL_IPHONESIMULATOR_ARM64" "$LIBCRYPTO_IPHONESIMULATOR_ARM64"
 merge_static_libs "$LIBBORINGSSL_IPHONESIMULATOR_X86_64" "$LIBSSL_IPHONESIMULATOR_X86_64" "$LIBCRYPTO_IPHONESIMULATOR_X86_64"
 
+merge_static_libs "$LIBEVENT_IPHONEOS" "$LIBEVENT_CORE_IPHONEOS" "$LIBEVENT_EXTRA_IPHONEOS" "$LIBEVENT_PTHREADS_IPHONEOS"
+merge_static_libs "$LIBEVENT_IPHONESIMULATOR_ARM64" "$LIBEVENT_CORE_IPHONESIMULATOR_ARM64" "$LIBEVENT_EXTRA_IPHONESIMULATOR_ARM64" "$LIBEVENT_PTHREADS_IPHONESIMULATOR_ARM64"
+merge_static_libs "$LIBEVENT_IPHONESIMULATOR_X86_64" "$LIBEVENT_CORE_IPHONESIMULATOR_X86_64" "$LIBEVENT_EXTRA_IPHONESIMULATOR_X86_64" "$LIBEVENT_PTHREADS_IPHONESIMULATOR_X86_64"
+
 make_universal "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL" "$LIBBORINGSSL_IPHONESIMULATOR_ARM64" "$LIBBORINGSSL_IPHONESIMULATOR_X86_64"
 make_universal "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL" "$LIBJUICE_IPHONESIMULATOR_ARM64" "$LIBJUICE_IPHONESIMULATOR_X86_64"
 make_universal "$LIBUV_IPHONESIMULATOR_UNIVERSAL" "$LIBUV_IPHONESIMULATOR_ARM64" "$LIBUV_IPHONESIMULATOR_X86_64"
 make_universal "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL" "$LIBLSQUIC_IPHONESIMULATOR_ARM64" "$LIBLSQUIC_IPHONESIMULATOR_X86_64"
+make_universal "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL" "$LIBEVENT_IPHONESIMULATOR_ARM64" "$LIBEVENT_IPHONESIMULATOR_X86_64"
 
 # Strip final libs before packaging
 echo ""
@@ -124,6 +159,8 @@ strip_static_lib "$LIBUV_IPHONEOS"
 strip_static_lib "$LIBUV_IPHONESIMULATOR_UNIVERSAL"
 strip_static_lib "$LIBLSQUIC_IPHONEOS"
 strip_static_lib "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL"
+strip_static_lib "$LIBEVENT_IPHONEOS"
+strip_static_lib "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL"
 
 echo ""
 green "Create iOS xcframework ..."
@@ -131,3 +168,17 @@ create_xcframework "$BUILD_OUT_DIR/BoringSSL.xcframework" "$LIBBORINGSSL_IPHONEO
 create_xcframework "$BUILD_OUT_DIR/libjuice.xcframework" "$LIBJUICE_IPHONEOS" "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/libjuice/include"
 create_xcframework "$BUILD_OUT_DIR/libuv.xcframework" "$LIBUV_IPHONEOS" "$LIBUV_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/libuv/include"
 create_xcframework "$BUILD_OUT_DIR/lsquic.xcframework" "$LIBLSQUIC_IPHONEOS" "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/lsquic/include"
+create_xcframework "$BUILD_OUT_DIR/libevent.xcframework" "$LIBEVENT_IPHONEOS" "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/libevent/include"
+
+# Patch libevent event-config.h per slice after xcframework creation
+EVENT_CONFIG_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/include/event2/event-config.h"
+EVENT_CONFIG_IPHONESIMULATOR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/include/event2/event-config.h"
+
+if [ -f "$EVENT_CONFIG_IPHONEOS" ] &&
+  [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/" ]; then
+  cp "$EVENT_CONFIG_IPHONEOS" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/"
+fi
+if [ -f "$EVENT_CONFIG_IPHONESIMULATOR" ] &&
+  [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/" ]; then
+  cp "$EVENT_CONFIG_IPHONESIMULATOR" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/"
+fi

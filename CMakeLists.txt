@@ -104,6 +104,14 @@ set(EVENT__LIBRARY_TYPE
     STATIC
     CACHE STRING "Build libevent static only" FORCE
 )
+set(EVENT__DISABLE_OPENSSL
+    ON
+    CACHE BOOL "Disable libevent OpenSSL support" FORCE
+)
+set(EVENT__DISABLE_MBEDTLS
+    ON
+    CACHE BOOL "Disable libevent mbedTLS support" FORCE
+)
 set(PJNATH_WITH_UPNP
     OFF
     CACHE BOOL "Enable UPnP support" FORCE
@@ -138,6 +146,7 @@ if (BUILD_IOS_STATIC)
   add_subdirectory(third_party/libjuice)
   add_subdirectory(third_party/lsquic)
   add_subdirectory(third_party/libuv)
+  add_subdirectory(third_party/libevent)
 else ()
   # Add pjsip cmake module path
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
