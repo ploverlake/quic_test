@@ -129,6 +129,11 @@ if (BUILD_IOS_STATIC)
   set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os -g0")
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os -g0")
 
+  # cmake-format: off
+  # To optimize binary size of BoringSSL
+  # add_compile_definitions(OPENSSL_SMALL=1)
+  # cmake-format: on
+
   add_subdirectory(third_party/boringssl)
   add_subdirectory(third_party/libjuice)
   add_subdirectory(third_party/lsquic)
