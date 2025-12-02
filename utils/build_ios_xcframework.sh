@@ -39,10 +39,10 @@ build_arch() {
   green "Build $name ..."
   local targets=(
     ssl crypto
+    event_core_static event_extra_static event_pthreads_static
+    uv_a
     juice
     lsquic
-    uv_a
-    event_core_static event_extra_static event_pthreads_static
   )
   cmake --build "$BUILD_INTERMEDIATES_DIR/$name" --target "${targets[@]}"
   echo ""

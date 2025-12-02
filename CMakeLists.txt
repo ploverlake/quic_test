@@ -12,6 +12,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Position-independent code
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Hide symbols
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+
+set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -O0")
+set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
+
 # OpenSSL selection
 option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
 
@@ -63,10 +72,6 @@ set(EVENT_LIB event)
 set(BUILD_SHARED_LIBS
     OFF
     CACHE BOOL "Build static libs" FORCE
-)
-set(LSQUIC_BIN
-    ON
-    CACHE BOOL "Build example binaries of lsquic" FORCE
 )
 set(NO_TESTS
     ON
@@ -131,11 +136,9 @@ if (BUILD_IOS_STATIC)
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
 
-  set(CMAKE_C_VISIBILITY_PRESET hidden)
-  set(CMAKE_CXX_VISIBILITY_PRESET hidden)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
-  set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os -g0")
-  set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os -g0")
+  set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -g0")
+  set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g0")
 
   # cmake-format: off
   # To optimize binary size of BoringSSL
@@ -143,16 +146,23 @@ if (BUILD_IOS_STATIC)
   # cmake-format: on
 
   add_subdirectory(third_party/boringssl)
+  add_subdirectory(third_party/libevent)
+  add_subdirectory(third_party/libuv)
   add_subdirectory(third_party/libjuice)
   add_subdirectory(third_party/lsquic)
-  add_subdirectory(third_party/libuv)
-  add_subdirectory(third_party/libevent)
 else ()
+  set(LSQUIC_BIN
+      ON
+      CACHE BOOL "Build example binaries of lsquic" FORCE
+  )
+
   # Add pjsip cmake module path
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
 
-  # C++ compile definitions
+  # # Compile flags
   add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
+  set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -g")
+  set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g")
 
   if (CUSTOM_BORINGSSL_PREFIX AND CUSTOM_BORINGSSL_PREFIX_SYMBOLS)
     set(BORINGSSL_PREFIX ${CUSTOM_BORINGSSL_PREFIX})
@@ -166,13 +176,13 @@ else ()
   if (NOT USE_OPENSSL)
     add_subdirectory(third_party/boringssl)
   endif ()
-  add_subdirectory(third_party/libjuice)
   add_subdirectory(third_party/libevent)
-  add_subdirectory(third_party/lsquic)
+  add_subdirectory(third_party/libuv)
   add_subdirectory(third_party/pjsip/pjlib)
   add_subdirectory(third_party/pjsip/pjlib-util)
   add_subdirectory(third_party/pjsip/pjnath)
-  add_subdirectory(third_party/libuv)
+  add_subdirectory(third_party/libjuice)
+  add_subdirectory(third_party/lsquic)
 
   add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
   target_include_directories(
@@ -187,8 +197,8 @@ else ()
             lsquic
             ${CURRENT_SSL_LIB_ssl}
             ${CURRENT_SSL_LIB_crypto}
-            z
             uv_a
+            z
             pthread
   )
 

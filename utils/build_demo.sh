@@ -33,5 +33,5 @@ cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_DIR" \
   -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="${PROG_DIR}/boringssl_symbols.txt"
 echo ""
 
-cmake --build "$BUILD_DIR" -j 8
+cmake --build "$BUILD_DIR"
 green "Done"
