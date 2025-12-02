@@ -101,3 +101,41 @@ Type a line and press Enter to see echo.
 - `EVENT_INCLUDE_DIR` includes both source headers and generated headers:
   - `${CMAKE_SOURCE_DIR}/third_party/libevent/include`
   - `${CMAKE_BINARY_DIR}/third_party/libevent/include`
+
+## BoringSSL Symbol Prefixing
+
+- Purpose: add a custom prefix to BoringSSL symbols to avoid conflicts when linking with other OpenSSL/BoringSSL.
+- Requirements: recent Go toolchain; use BoringSSL’s `util/read_symbols.go` to generate the symbol list.
+
+Steps:
+
+1. Build BoringSSL once without prefixing to produce `.a` files
+
+   ```bash
+   $ cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release
+   $ ninja -C build ssl crypto
+   ```
+
+2. Generate the symbol list from the static libraries
+
+   ```bash
+   $ cd third_party/boringssl
+   $ go run util/read_symbols.go -out build/boringssl_symbols.txt \
+     /path/to/libcrypto.a /path/to/libssl.a
+   ```
+
+3. Reconfigure with prefixing enabled and rebuild
+
+   ```bash
+   $ cmake -G Ninja -S . -B build \
+     -DCMAKE_BUILD_TYPE=Release \
+     -DBORINGSSL_PREFIX=MYBSSL_ \
+     -DBORINGSSL_PREFIX_SYMBOLS="/path/to/boringssl_symbols.txt"
+   $ ninja -C build ssl crypto
+   ```
+
+Notes:
+
+- The symbols file is one symbol per line; lines starting with `#` are ignored.
+- You can include multiple `.a` paths (e.g., different architectures); the tool de‑duplicates symbols.
+- Prefixing is experimental in BoringSSL and may change across versions.

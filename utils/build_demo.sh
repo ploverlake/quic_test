@@ -28,7 +28,9 @@ fi
 mkdir -p "$BUILD_DIR"
 cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_DIR" \
   -DBUILD_IOS_STATIC=OFF \
-  -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST \
+  -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="${PROG_DIR}/boringssl_symbols.txt"
 echo ""
 
 cmake --build "$BUILD_DIR" -j 8

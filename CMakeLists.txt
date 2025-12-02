@@ -137,6 +137,18 @@ else ()
   # Add pjsip cmake module path
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
 
+  # C++ compile definitions
+  add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
+
+  if (CUSTOM_BORINGSSL_PREFIX AND CUSTOM_BORINGSSL_PREFIX_SYMBOLS)
+    set(BORINGSSL_PREFIX ${CUSTOM_BORINGSSL_PREFIX})
+    set(BORINGSSL_PREFIX_SYMBOLS ${CUSTOM_BORINGSSL_PREFIX_SYMBOLS})
+    include_directories(
+      ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
+    )
+    add_compile_definitions(BORINGSSL_PREFIX=${BORINGSSL_PREFIX})
+  endif ()
+
   if (NOT USE_OPENSSL)
     add_subdirectory(third_party/boringssl)
   endif ()
@@ -147,9 +159,6 @@ else ()
   add_subdirectory(third_party/pjsip/pjlib-util)
   add_subdirectory(third_party/pjsip/pjnath)
   add_subdirectory(third_party/libuv)
-
-  # C++ compile definitions
-  add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
 
   add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
   target_include_directories(
