@@ -42,23 +42,23 @@ $ cmake --build build -j 8
 #### Run non-TLS echo (ws)
 
 ```bash
-./build/ws_echo_server --port 9002
-./build/ws_echo_client --port 9002 --host localhost --message "hello"
-./build/ws_echo_client --uri ws://127.0.0.1:9002 --message "hi"
+$ ./build/ws_echo_server --port 9002
+$ ./build/ws_echo_client --port 9002 --host localhost --message "hello"
+$ ./build/ws_echo_client --uri ws://127.0.0.1:9002 --message "hi"
 
-./build/ws_echo_server --help
-./build/ws_echo_client --help
+$ ./build/ws_echo_server --help
+$ ./build/ws_echo_client --help
 ```
 
 #### Run TLS echo (wss)
 
 ```bash
-./build/wss_echo_server -c /path/to/cert.crt -k /path/to/privkey.key -p 9003
-./build/wss_echo_client --port 9003 --host localhost --message "hello tls"
-./build/wss_echo_client --uri wss://127.0.0.1:9003 --message "secure hello"
+$ ./build/wss_echo_server -c /path/to/cert.crt -k /path/to/privkey.key -p 9003
+$ ./build/wss_echo_client --port 9003 --host localhost --message "hello tls"
+$ ./build/wss_echo_client --uri wss://127.0.0.1:9003 --message "secure hello"
 
-./build/wss_echo_server --help
-./build/wss_echo_client --help
+$ ./build/wss_echo_server --help
+$ ./build/wss_echo_client --help
 ```
 
 ## LSQUIC Demos
@@ -68,7 +68,7 @@ Build enables LSQUIC demo binaries (require libevent):
 - Echo server (TLS):
 
 ```bash
-./build/third_party/lsquic/bin/echo_server \
+$ ./build/third_party/lsquic/bin/echo_server \
   -s 127.0.0.1:10086 \
   -c localhost,/path/cert.crt,/path/privkey.key -L info
 ```
@@ -76,7 +76,7 @@ Build enables LSQUIC demo binaries (require libevent):
 - Echo client:
 
 ```bash
-./build/third_party/lsquic/bin/echo_client \
+$ ./build/third_party/lsquic/bin/echo_client \
   -s 127.0.0.1:10086 -H localhost -L info
 ```
 
@@ -88,7 +88,7 @@ Type a line and press Enter to see echo.
 - Usage:
 
 ```bash
-./build/pjnath_demo
+$ ./build/pjnath_demo
 ```
 
 - The demo creates two UDP transports bound to different local ports, gets their `mapped=` via STUN, then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
@@ -104,8 +104,14 @@ Type a line and press Enter to see echo.
 
 ## BoringSSL Symbol Prefixing
 
-- Purpose: add a custom prefix to BoringSSL symbols to avoid conflicts when linking with other OpenSSL/BoringSSL.
-- Requirements: recent Go toolchain; use BoringSSL’s `util/read_symbols.go` to generate the symbol list.
+Purpose:
+
+Add a custom prefix to BoringSSL symbols to avoid conflicts when linking with other OpenSSL/BoringSSL.
+
+Requirements:
+
+- Recent Go toolchain
+- Use BoringSSL’s `util/read_symbols.go` to generate the symbol list
 
 Steps:
 
