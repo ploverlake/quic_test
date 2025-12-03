@@ -15,7 +15,7 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 - `third_party/asio/` Asio (header-only) for WebSocketpp — v1.32.0; builds define `ASIO_STANDALONE`
 - `third_party/boringssl/` TLS for LSQUIC IETF mode — v0.20251110.0
 - `third_party/cxxopts/` cxxopts (header-only) — v3.3.1
-- `third_party/libevent/` event loop for LSQUIC demos — master
+- `third_party/libevent/` event loop for LSQUIC demos — release-2.1.12-stable
 - `third_party/libjuice/` ICE library (UDP hole punching) — v1.7.0
 - `third_party/libuv/` cross‑platform event loop — v1.51.0
 - `third_party/lsquic/` QUIC library + demo apps — v4.3.2
