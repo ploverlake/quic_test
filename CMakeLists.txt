@@ -81,6 +81,10 @@ set(BUILD_TESTING
     OFF
     CACHE BOOL "Disable tests" FORCE
 )
+set(LSQUIC_SHARED_LIB
+    OFF
+    CACHE BOOL "Build lsquic static library" FORCE
+)
 set(LSQUIC_TESTS
     OFF
     CACHE BOOL "Disable lsquic unit tests" FORCE
