@@ -93,15 +93,6 @@ $ ./build/pjnath_demo
 
 - The demo creates two UDP transports bound to different local ports, gets their `mapped=` via STUN, then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
 
-## Common Build Toggles
-
-- `LSQUIC_BIN=ON` build demo binaries
-- `LSQUIC_TESTS=OFF` disable LSQUIC unit tests
-- `EVENT__LIBRARY_TYPE=STATIC` build libevent static only
-- `EVENT_INCLUDE_DIR` includes both source headers and generated headers:
-  - `${CMAKE_SOURCE_DIR}/third_party/libevent/include`
-  - `${CMAKE_BINARY_DIR}/third_party/libevent/include`
-
 ## BoringSSL Symbol Prefixing
 
 Purpose:
