@@ -22,6 +22,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
 
 # OpenSSL selection
+# Warning: lsquic does not support OpenSSL yet
 option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
 
 # Build iOS static third_party libs only
@@ -64,10 +65,8 @@ set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
 )
 set(EVENT_LIB event)
 
-# cmake-format: off
 # Not work
 # add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
-# cmake-format: on
 
 set(BUILD_SHARED_LIBS
     OFF
@@ -144,10 +143,8 @@ if (BUILD_IOS_STATIC)
   set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -g0")
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g0")
 
-  # cmake-format: off
   # To optimize binary size of BoringSSL
   # add_compile_definitions(OPENSSL_SMALL=1)
-  # cmake-format: on
 
   add_subdirectory(third_party/boringssl)
   add_subdirectory(third_party/libevent)

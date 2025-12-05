@@ -21,3 +21,7 @@ with section("format"):  # noqa: F821
   # If a statement is wrapped to more than one line, than dangle the closing
   # parenthesis on its own line.
   dangle_parens = True
+
+with section("markup"):
+  # If true, then the markup parser will be enabled.
+  enable_markup = False
