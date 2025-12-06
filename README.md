@@ -136,3 +136,29 @@ Notes:
 - The symbols file is one symbol per line; lines starting with `#` are ignored.
 - You can include multiple `.a` paths (e.g., different architectures); the tool de‑duplicates symbols.
 - Prefixing is experimental in BoringSSL and may change across versions.
+
+## Utils Scripts
+
+Helper scripts are located in `utils/`.
+
+### `utils/build_example.sh`
+
+Builds the example project
+
+- **Usage**: `./utils/build_example.sh [-c]`
+  - `-c`: Clean the build directory before building.
+
+### `utils/build_ios_xcframework.sh`
+
+Builds iOS XCFrameworks for project dependencies.
+
+- **Usage**: `./utils/build_ios_xcframework.sh`
+- **Features**:
+  - Builds `iphoneos` (arm64) and `iphonesimulator` (arm64, x86_64) architectures.
+  - Generates XCFrameworks in `build/ios/xcframework` for:
+    - `BoringSSL`
+    - `libjuice`
+    - `libuv`
+    - `lsquic`
+    - `libevent`
+  - Patches `event-config.h` for `libevent` to support multi-architecture headers.
