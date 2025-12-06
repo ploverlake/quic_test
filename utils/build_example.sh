@@ -2,7 +2,7 @@
 set -euo pipefail
 PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
 PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
-BUILD_DIR="$PROJECT_ROOT_DIR/build/demo"
+BUILD_DIR="$PROJECT_ROOT_DIR/build/example"
 
 green() { printf "\033[32m%s\033[0m\n" "$1"; }
 
@@ -14,7 +14,7 @@ while getopts ":c" opt; do
   esac
 done
 
-green "Build Demo"
+green "Build example ..."
 green "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
 green "BUILD_DIR: $BUILD_DIR"
 
