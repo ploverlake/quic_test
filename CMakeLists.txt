@@ -1,7 +1,13 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
-# Language standard
+# OpenSSL selection
+# Warning: lsquic does not support OpenSSL yet
+option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
+
+# Build iOS static third_party libs only
+option(BUILD_IOS_STATIC "Build iOS static third_party libs only" OFF)
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -9,24 +15,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Position-independent code
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
-# Hide symbols
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -O0")
 set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
-
-# OpenSSL selection
-# Warning: lsquic does not support OpenSSL yet
-option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
-
-# Build iOS static third_party libs only
-option(BUILD_IOS_STATIC "Build iOS static third_party libs only" OFF)
 
 if (BUILD_IOS_STATIC)
   set(USE_OPENSSL
@@ -38,7 +34,7 @@ endif ()
 if (USE_OPENSSL)
   find_package(OpenSSL REQUIRED)
 
-  # # Variables for lsquic
+  # Variables for lsquic
   set(LSQUIC_LIBSSL "OPENSSL")
   set(SSLLIB_INCLUDE ${OPENSSL_INCLUDE_DIR})
   set(LIBSSL_LIB ${OPENSSL_INCLUDE_DIR}/../lib)
@@ -140,7 +136,9 @@ if (BUILD_IOS_STATIC)
   )
 
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
+  set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -g")
   set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -g0")
+  set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -g0")
 
   # To optimize binary size of BoringSSL
@@ -152,15 +150,14 @@ if (BUILD_IOS_STATIC)
   add_subdirectory(third_party/libjuice)
   add_subdirectory(third_party/lsquic)
 else ()
+  # Add pjsip cmake module path
+  list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
+
   set(LSQUIC_BIN
       ON
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
 
-  # Add pjsip cmake module path
-  list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
-
-  # # Compile flags
   add_compile_definitions(ASIO_STANDALONE CXXOPTS_NO_EXCEPTIONS)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")
