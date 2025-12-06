@@ -21,7 +21,7 @@ green "BUILD_DIR: $BUILD_DIR"
 cd "$PROJECT_ROOT_DIR"
 
 if [ "$clean" -eq 1 ]; then
-  green "Clean Build Dir"
+  green "Clean Build Dir ..."
   rm -rf "$BUILD_DIR"
 fi
 

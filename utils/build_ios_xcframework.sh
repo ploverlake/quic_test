@@ -149,7 +149,7 @@ make_universal "$LIBUV_IPHONESIMULATOR_UNIVERSAL" "$LIBUV_IPHONESIMULATOR_ARM64"
 make_universal "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL" "$LIBLSQUIC_IPHONESIMULATOR_ARM64" "$LIBLSQUIC_IPHONESIMULATOR_X86_64"
 make_universal "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL" "$LIBEVENT_IPHONESIMULATOR_ARM64" "$LIBEVENT_IPHONESIMULATOR_X86_64"
 
-# Strip final libs before packaging
+# Strip final libs
 echo ""
 strip_static_lib "$LIBBORINGSSL_IPHONEOS"
 strip_static_lib "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL"
@@ -176,9 +176,9 @@ EVENT_CONFIG_IPHONESIMULATOR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/thi
 
 if [ -f "$EVENT_CONFIG_IPHONEOS" ] &&
   [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/" ]; then
-  cp "$EVENT_CONFIG_IPHONEOS" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/"
+  cp -f "$EVENT_CONFIG_IPHONEOS" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/"
 fi
 if [ -f "$EVENT_CONFIG_IPHONESIMULATOR" ] &&
   [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/" ]; then
-  cp "$EVENT_CONFIG_IPHONESIMULATOR" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/"
+  cp -f "$EVENT_CONFIG_IPHONESIMULATOR" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/"
 fi
