@@ -1,0 +1,117 @@
+#!/bin/bash
+set -euo pipefail
+
+PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
+PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
+BUILD_ROOT_DIR="$PROJECT_ROOT_DIR/build/android"
+BUILD_INTERMEDIATES_DIR="$BUILD_ROOT_DIR/intermediates"
+BUILD_OUT_DIR="$BUILD_ROOT_DIR/output"
+BUILD_OUT_INC_ROOT="$BUILD_OUT_DIR/include"
+
+CUSTOM_ANDROID_PLATFORM=android-31
+
+green() { printf "\033[32m%s\033[0m\n" "$1"; }
+
+if [ ! -d "${ANDROID_NDK_HOME:-}" ]; then
+  echo "Error: ANDROID_NDK_HOME is not set."
+  echo "Please set ANDROID_NDK_HOME to your Android NDK installation."
+  exit 1
+fi
+
+green "Build Android Libs"
+green "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
+green "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
+green "BUILD_OUT_DIR: $BUILD_OUT_DIR"
+
+rm -rf "$BUILD_ROOT_DIR"
+mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$BUILD_OUT_INC_ROOT"
+
+build_arch() {
+  local abi="$1"
+  local build_dir="$BUILD_INTERMEDIATES_DIR/$abi"
+
+  echo ""
+  green "Configure $abi (API $CUSTOM_ANDROID_PLATFORM) ..."
+  cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$build_dir" \
+    -Wno-dev \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DBUILD_ANDROID_LIBS=ON \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="$abi" \
+    -DANDROID_PLATFORM="$CUSTOM_ANDROID_PLATFORM" \
+    -DCMAKE_BUILD_TYPE=Release
+
+  echo ""
+  green "Build $abi ..."
+  local targets=(
+    ssl crypto
+    event_core_static event_extra_static event_pthreads_static
+    uv_a
+    juice
+    lsquic
+  )
+  cmake --build "$build_dir" --target "${targets[@]}"
+
+  # Copy libs
+  local out_lib_dir="$BUILD_OUT_DIR/libs/$abi"
+  mkdir -p "$out_lib_dir"
+
+  # BoringSSL
+  cp "$build_dir/third_party/boringssl/libssl.a" "$out_lib_dir/"
+  cp "$build_dir/third_party/boringssl/libcrypto.a" "$out_lib_dir/"
+
+  # Libevent
+  cp "$build_dir/third_party/libevent/lib/libevent_core.a" "$out_lib_dir/"
+  cp "$build_dir/third_party/libevent/lib/libevent_extra.a" "$out_lib_dir/"
+  cp "$build_dir/third_party/libevent/lib/libevent_pthreads.a" "$out_lib_dir/"
+
+  # Libuv
+  cp "$build_dir/third_party/libuv/libuv.a" "$out_lib_dir/"
+
+  # Libjuice
+  cp "$build_dir/third_party/libjuice/libjuice.a" "$out_lib_dir/"
+
+  # Lsquic
+  cp "$build_dir/third_party/lsquic/src/liblsquic/liblsquic.a" "$out_lib_dir/"
+
+  # Copy Libevent generated headers (event-config.h) which are arch-specific
+  # Scheme A: Separate directories per ABI under include/libevent
+  local libevent_abi_inc="$BUILD_OUT_INC_ROOT/libevent/$abi/event2"
+  mkdir -p "$libevent_abi_inc"
+  if [ -f "$build_dir/third_party/libevent/include/event2/event-config.h" ]; then
+    cp "$build_dir/third_party/libevent/include/event2/event-config.h" "$libevent_abi_inc/"
+  fi
+}
+
+build_arch "armeabi-v7a"
+build_arch "arm64-v8a"
+build_arch "x86"
+build_arch "x86_64"
+
+echo ""
+green "Copy headers ..."
+
+# BoringSSL
+mkdir -p "$BUILD_OUT_INC_ROOT/boringssl"
+cp -r "$PROJECT_ROOT_DIR/third_party/boringssl/include/"* "$BUILD_OUT_INC_ROOT/boringssl/"
+
+# Libevent
+# Note: event-config.h is NOT copied here, it's in include/libevent/<abi>/event2/
+mkdir -p "$BUILD_OUT_INC_ROOT/libevent"
+cp -r "$PROJECT_ROOT_DIR/third_party/libevent/include/"* "$BUILD_OUT_INC_ROOT/libevent/"
+# Remove non-header files (e.g., include.am)
+find "$BUILD_OUT_INC_ROOT/libevent" -type f ! -name "*.h" -delete
+
+# Libuv
+mkdir -p "$BUILD_OUT_INC_ROOT/libuv"
+cp -r "$PROJECT_ROOT_DIR/third_party/libuv/include/"* "$BUILD_OUT_INC_ROOT/libuv/"
+
+# Libjuice
+mkdir -p "$BUILD_OUT_INC_ROOT/libjuice"
+cp -r "$PROJECT_ROOT_DIR/third_party/libjuice/include/"* "$BUILD_OUT_INC_ROOT/libjuice/"
+
+# Lsquic
+mkdir -p "$BUILD_OUT_INC_ROOT/lsquic"
+cp -r "$PROJECT_ROOT_DIR/third_party/lsquic/include/"* "$BUILD_OUT_INC_ROOT/lsquic/"
+
+green "Done. Artifacts in $BUILD_OUT_DIR"

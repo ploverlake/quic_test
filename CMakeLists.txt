@@ -7,6 +7,11 @@ option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
 
 # Build iOS static third_party libs only
 option(BUILD_IOS_LIBS "Build iOS static third_party libs only" OFF)
+option(BUILD_ANDROID_LIBS "Build Android libs" OFF)
+
+if (BUILD_IOS_LIBS AND BUILD_ANDROID_LIBS)
+  message(FATAL_ERROR "BUILD_IOS_LIBS and BUILD_ANDROID_LIBS cannot be both ON")
+endif()
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -24,7 +29,7 @@ set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
 
-if (BUILD_IOS_LIBS)
+if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   set(USE_OPENSSL
       OFF
       CACHE BOOL "Use OpenSSL instead of bundled BoringSSL" FORCE
@@ -129,11 +134,19 @@ set(LIBUV_BUILD_SHARED
     CACHE BOOL "Build libuv shared library" FORCE
 )
 
-if (BUILD_IOS_LIBS)
+if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   set(LSQUIC_BIN
       OFF
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
+
+  if (BUILD_ANDROID_LIBS)
+    # Android libc includes pthread, no explicit link needed.
+    set(CMAKE_THREAD_LIBS_INIT "")
+    set(CMAKE_HAVE_LIBC_PTHREAD 1)
+    set(CMAKE_USE_PTHREADS_INIT 1)
+    set(Threads_FOUND TRUE)
+  endif()
 
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
   set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -g")
