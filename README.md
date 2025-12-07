@@ -148,11 +148,11 @@ Builds the example project
 - **Usage**: `./utils/build_example.sh [-c]`
   - `-c`: Clean the build directory before building.
 
-### `utils/build_ios_xcframework.sh`
+### `utils/build_ios_libs.sh`
 
-Builds iOS XCFrameworks for project dependencies.
+Builds iOS static libraries for project dependencies.
 
-- **Usage**: `./utils/build_ios_xcframework.sh`
+- **Usage**: `./utils/build_ios_libs.sh`
 - **Features**:
   - Builds `iphoneos` (arm64) and `iphonesimulator` (arm64, x86_64) architectures.
   - Generates XCFrameworks in `build/ios/xcframework` for:
@@ -162,3 +162,16 @@ Builds iOS XCFrameworks for project dependencies.
     - `lsquic`
     - `libevent`
   - Patches `event-config.h` for `libevent` to support multi-architecture headers.
+
+### `utils/build_android_libs.sh`
+
+Builds Android static libraries for project dependencies.
+
+- **Usage**: `./utils/build_android_libs.sh`
+- **Features**:
+  - Builds for multiple ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`.
+  - API Level: 31 (Android 12).
+  - Outputs to `build/android/output`:
+    - `libs/<abi>/`: Static libraries (`.a`).
+    - `include/`: Headers (organized by library, with cleanups).
+  - Dependencies built: `BoringSSL`, `libevent`, `libuv`, `libjuice`, `lsquic`.
