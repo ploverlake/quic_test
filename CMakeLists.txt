@@ -6,7 +6,7 @@ project(quic_test C CXX)
 option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
 
 # Build iOS static third_party libs only
-option(BUILD_IOS_STATIC "Build iOS static third_party libs only" OFF)
+option(BUILD_IOS_LIBS "Build iOS static third_party libs only" OFF)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -24,7 +24,7 @@ set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
 
-if (BUILD_IOS_STATIC)
+if (BUILD_IOS_LIBS)
   set(USE_OPENSSL
       OFF
       CACHE BOOL "Use OpenSSL instead of bundled BoringSSL" FORCE
@@ -129,7 +129,7 @@ set(LIBUV_BUILD_SHARED
     CACHE BOOL "Build libuv shared library" FORCE
 )
 
-if (BUILD_IOS_STATIC)
+if (BUILD_IOS_LIBS)
   set(LSQUIC_BIN
       OFF
       CACHE BOOL "Build example binaries of lsquic" FORCE

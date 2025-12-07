@@ -29,7 +29,7 @@ build_arch() {
   green "Configure $name ..."
   cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_INTERMEDIATES_DIR/$name" \
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-    -DBUILD_IOS_STATIC=ON \
+    -DBUILD_IOS_LIBS=ON \
     -DCMAKE_OSX_SYSROOT="$sdk" \
     -DCMAKE_OSX_ARCHITECTURES="$arch" \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0" \
