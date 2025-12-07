@@ -36,4 +36,5 @@ cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_DIR" \
 echo ""
 
 cmake --build "$BUILD_DIR"
-green "Done"
+
+green "Done. Artifacts in $BUILD_DIR"

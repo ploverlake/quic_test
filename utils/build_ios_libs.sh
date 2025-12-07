@@ -183,3 +183,5 @@ if [ -f "$EVENT_CONFIG_IPHONESIMULATOR" ] &&
   [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/" ]; then
   cp -f "$EVENT_CONFIG_IPHONESIMULATOR" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/"
 fi
+
+green "Done. Artifacts in $BUILD_OUT_DIR"
