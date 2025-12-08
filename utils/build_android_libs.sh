@@ -18,10 +18,23 @@ if [ ! -d "${ANDROID_NDK_HOME:-}" ]; then
   exit 1
 fi
 
+# Detect llvm-strip
+HOST_TAG="linux-x86_64"
+if [ "$(uname -s)" == "Darwin" ]; then
+  HOST_TAG="darwin-x86_64"
+fi
+STRIP_TOOL="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-strip"
+if [ ! -x "$STRIP_TOOL" ]; then
+  STRIP_TOOL=$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-strip -type f 2>/dev/null | head -n 1)
+fi
+
 green "Build Android Libs"
 green "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
 green "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
 green "BUILD_OUT_DIR: $BUILD_OUT_DIR"
+if [ -x "$STRIP_TOOL" ]; then
+  green "STRIP_TOOL: $STRIP_TOOL"
+fi
 
 rm -rf "$BUILD_ROOT_DIR"
 mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$BUILD_OUT_INC_ROOT"
@@ -73,6 +86,15 @@ build_arch() {
 
   # Lsquic
   cp "$build_dir/third_party/lsquic/src/liblsquic/liblsquic.a" "$out_lib_dir/"
+
+  # Strip libs
+  if [ -x "$STRIP_TOOL" ]; then
+    # Use -g (same as --strip-debug) to keep symbols needed for linking
+    for lib in "$out_lib_dir"/*.a; do
+      green "Stripping $lib"
+      "$STRIP_TOOL" -g "$lib"
+    done
+  fi
 
   # Copy Libevent generated headers (event-config.h) which are arch-specific
   # Scheme A: Separate directories per ABI under include/libevent
