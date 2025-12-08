@@ -105,10 +105,15 @@ build_arch() {
   fi
 }
 
-build_arch "armeabi-v7a"
-build_arch "arm64-v8a"
-build_arch "x86"
-build_arch "x86_64"
+BUILD_ABIS=(
+  "arm64-v8a"
+  "armeabi-v7a"
+  "x86_64"
+  # "x86"
+)
+for abi in "${BUILD_ABIS[@]}"; do
+  build_arch "$abi"
+done
 
 echo ""
 green_echo "Copy headers ..."
