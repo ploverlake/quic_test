@@ -8,13 +8,13 @@ BUILD_INTERMEDIATES_DIR="$BUILD_ROOT_DIR/intermediates"
 BUILD_OUT_DIR="$BUILD_ROOT_DIR/xcframework"
 IPHONESIMULATOR_UNIVERSAL_DIR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-universal"
 
-green() { printf "\033[32m%s\033[0m\n" "$1"; }
+green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 
-green "Build iOS XCFramework"
-green "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
-green "BUILD_ROOT_DIR: $BUILD_ROOT_DIR"
-green "BUILD_INTERMEDIATES_DIR: $BUILD_INTERMEDIATES_DIR"
-green "BUILD_OUT_DIR: $BUILD_OUT_DIR"
+green_echo "Build iOS XCFramework"
+green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
+green_echo "BUILD_ROOT_DIR: $BUILD_ROOT_DIR"
+green_echo "BUILD_INTERMEDIATES_DIR: $BUILD_INTERMEDIATES_DIR"
+green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
 echo ""
 
 cd "$PROJECT_ROOT_DIR"
@@ -26,7 +26,7 @@ build_arch() {
   local sdk="$2"
   local arch="$3"
 
-  green "Configure $name ..."
+  green_echo "Configure $name ..."
   cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_INTERMEDIATES_DIR/$name" \
     -Wno-dev \
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -37,7 +37,7 @@ build_arch() {
     -DCMAKE_BUILD_TYPE=Release
   echo ""
 
-  green "Build $name ..."
+  green_echo "Build $name ..."
   local targets=(
     ssl crypto
     event_core_static event_extra_static event_pthreads_static
@@ -75,7 +75,7 @@ create_xcframework() {
 strip_static_lib() {
   local lib="$1"
   if [ -f "$lib" ]; then
-    green "Strip $lib"
+    green_echo "Strip $lib"
     xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
   fi
 }
@@ -164,7 +164,7 @@ strip_static_lib "$LIBEVENT_IPHONEOS"
 strip_static_lib "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL"
 
 echo ""
-green "Create iOS xcframework ..."
+green_echo "Create iOS xcframework ..."
 create_xcframework "$BUILD_OUT_DIR/BoringSSL.xcframework" "$LIBBORINGSSL_IPHONEOS" "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/boringssl/include"
 create_xcframework "$BUILD_OUT_DIR/libjuice.xcframework" "$LIBJUICE_IPHONEOS" "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/libjuice/include"
 create_xcframework "$BUILD_OUT_DIR/libuv.xcframework" "$LIBUV_IPHONEOS" "$LIBUV_IPHONESIMULATOR_UNIVERSAL" "$PROJECT_ROOT_DIR/third_party/libuv/include"
@@ -184,4 +184,4 @@ if [ -f "$EVENT_CONFIG_IPHONESIMULATOR" ] &&
   cp -f "$EVENT_CONFIG_IPHONESIMULATOR" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/"
 fi
 
-green "Done. Artifacts in $BUILD_OUT_DIR"
+green_echo "Done. Artifacts in $BUILD_OUT_DIR"

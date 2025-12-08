@@ -4,7 +4,7 @@ PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
 PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
 BUILD_DIR="$PROJECT_ROOT_DIR/build/example"
 
-green() { printf "\033[32m%s\033[0m\n" "$1"; }
+green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 
 clean=0
 while getopts ":c" opt; do
@@ -14,14 +14,14 @@ while getopts ":c" opt; do
   esac
 done
 
-green "Build example ..."
-green "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
-green "BUILD_DIR: $BUILD_DIR"
+green_echo "Build example ..."
+green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
+green_echo "BUILD_DIR: $BUILD_DIR"
 
 cd "$PROJECT_ROOT_DIR"
 
 if [ "$clean" -eq 1 ]; then
-  green "Clean Build Dir ..."
+  green_echo "Clean Build Dir ..."
   rm -rf "$BUILD_DIR"
 fi
 
@@ -37,4 +37,4 @@ echo ""
 
 cmake --build "$BUILD_DIR"
 
-green "Done. Artifacts in $BUILD_DIR"
+green_echo "Done. Artifacts in $BUILD_DIR"

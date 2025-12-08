@@ -10,7 +10,7 @@ BUILD_OUT_INC_ROOT="$BUILD_OUT_DIR/include"
 
 CUSTOM_ANDROID_PLATFORM=android-31
 
-green() { printf "\033[32m%s\033[0m\n" "$1"; }
+green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 
 if [ ! -d "${ANDROID_NDK_HOME:-}" ]; then
   echo "Error: ANDROID_NDK_HOME is not set."
@@ -28,12 +28,12 @@ if [ ! -x "$STRIP_TOOL" ]; then
   STRIP_TOOL=$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-strip -type f 2>/dev/null | head -n 1)
 fi
 
-green "Build Android Libs"
-green "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
-green "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
-green "BUILD_OUT_DIR: $BUILD_OUT_DIR"
+green_echo "Build Android Libs"
+green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
+green_echo "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
+green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
 if [ -x "$STRIP_TOOL" ]; then
-  green "STRIP_TOOL: $STRIP_TOOL"
+  green_echo "STRIP_TOOL: $STRIP_TOOL"
 fi
 
 rm -rf "$BUILD_ROOT_DIR"
@@ -44,7 +44,7 @@ build_arch() {
   local build_dir="$BUILD_INTERMEDIATES_DIR/$abi"
 
   echo ""
-  green "Configure $abi (API $CUSTOM_ANDROID_PLATFORM) ..."
+  green_echo "Configure $abi (API $CUSTOM_ANDROID_PLATFORM) ..."
   cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$build_dir" \
     -Wno-dev \
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -55,7 +55,7 @@ build_arch() {
     -DCMAKE_BUILD_TYPE=Release
 
   echo ""
-  green "Build $abi ..."
+  green_echo "Build $abi ..."
   local targets=(
     ssl crypto
     event_core_static event_extra_static event_pthreads_static
@@ -91,7 +91,7 @@ build_arch() {
   if [ -x "$STRIP_TOOL" ]; then
     # Use -g (same as --strip-debug) to keep symbols needed for linking
     for lib in "$out_lib_dir"/*.a; do
-      green "Stripping $lib"
+      green_echo "Stripping $lib"
       "$STRIP_TOOL" -g "$lib"
     done
   fi
@@ -111,7 +111,7 @@ build_arch "x86"
 build_arch "x86_64"
 
 echo ""
-green "Copy headers ..."
+green_echo "Copy headers ..."
 
 # BoringSSL
 mkdir -p "$BUILD_OUT_INC_ROOT/boringssl"
@@ -136,4 +136,4 @@ cp -r "$PROJECT_ROOT_DIR/third_party/libjuice/include/"* "$BUILD_OUT_INC_ROOT/li
 mkdir -p "$BUILD_OUT_INC_ROOT/lsquic"
 cp -r "$PROJECT_ROOT_DIR/third_party/lsquic/include/"* "$BUILD_OUT_INC_ROOT/lsquic/"
 
-green "Done. Artifacts in $BUILD_OUT_DIR"
+green_echo "Done. Artifacts in $BUILD_OUT_DIR"
