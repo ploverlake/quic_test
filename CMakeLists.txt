@@ -11,7 +11,7 @@ option(BUILD_ANDROID_LIBS "Build Android libs" OFF)
 
 if (BUILD_IOS_LIBS AND BUILD_ANDROID_LIBS)
   message(FATAL_ERROR "BUILD_IOS_LIBS and BUILD_ANDROID_LIBS cannot be both ON")
-endif()
+endif ()
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -145,8 +145,8 @@ if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
     set(CMAKE_THREAD_LIBS_INIT "")
     set(CMAKE_HAVE_LIBC_PTHREAD 1)
     set(CMAKE_USE_PTHREADS_INIT 1)
-    set(Threads_FOUND TRUE)
-  endif()
+    set(Threads_FOUND TRUE) # cmake-lint: disable=C0103
+  endif ()
 
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
   set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -g")
