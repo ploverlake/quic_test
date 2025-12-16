@@ -141,6 +141,14 @@ if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   )
 
   if (BUILD_ANDROID_LIBS)
+    # pipe2() is available in Android API >= 9, but some older NDK/Device
+    # combinations might have issues or libevent detection might fail.
+    # Forcing it OFF is a safe bet for compatibility.
+    set(EVENT__HAVE_PIPE2
+        OFF
+        CACHE BOOL "Disable pipe2()" FORCE
+    )
+
     # Android libc includes pthread, no explicit link needed.
     set(CMAKE_THREAD_LIBS_INIT "")
     set(CMAKE_HAVE_LIBC_PTHREAD 1)
@@ -157,12 +165,17 @@ if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   # To optimize binary size of BoringSSL
   # add_compile_definitions(OPENSSL_SMALL=1)
 
-  add_subdirectory(third_party/boringssl)
-  add_subdirectory(third_party/libevent)
-  add_subdirectory(third_party/libuv)
-  add_subdirectory(third_party/libjuice)
-  add_subdirectory(third_party/lsquic)
+  add_subdirectory(third_party/boringssl EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/libevent EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/libuv EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/libjuice EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
 else ()
+  # Prefer -pthread flag for threads support (Standard for Linux/macOS)
+  set(THREADS_PREFER_PTHREAD_FLAG ON)
+
+  find_package(Threads REQUIRED)
+
   # Add pjsip cmake module path
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
 
@@ -187,13 +200,14 @@ else ()
   if (NOT USE_OPENSSL)
     add_subdirectory(third_party/boringssl)
   endif ()
-  add_subdirectory(third_party/libevent)
-  add_subdirectory(third_party/libuv)
-  add_subdirectory(third_party/pjsip/pjlib)
-  add_subdirectory(third_party/pjsip/pjlib-util)
-  add_subdirectory(third_party/pjsip/pjnath)
-  add_subdirectory(third_party/libjuice)
-  add_subdirectory(third_party/lsquic)
+
+  add_subdirectory(third_party/libevent EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/libuv EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/pjsip/pjnath EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/libjuice EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
 
   add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
   target_include_directories(
@@ -210,7 +224,7 @@ else ()
             ${CURRENT_SSL_LIB_crypto}
             uv_a
             z
-            pthread
+            Threads::Threads
   )
 
   add_executable(ws_echo_server src/ws_echo_server.cc)
@@ -219,7 +233,7 @@ else ()
     PRIVATE third_party/websocketpp third_party/asio/asio/include
             third_party/cxxopts/include
   )
-  target_link_libraries(ws_echo_server PRIVATE pthread)
+  target_link_libraries(ws_echo_server PRIVATE Threads::Threads)
 
   add_executable(ws_echo_client src/ws_echo_client.cc)
   target_include_directories(
@@ -227,7 +241,7 @@ else ()
     PRIVATE third_party/websocketpp third_party/asio/asio/include
             third_party/cxxopts/include
   )
-  target_link_libraries(ws_echo_client PRIVATE pthread)
+  target_link_libraries(ws_echo_client PRIVATE Threads::Threads)
 
   add_executable(wss_echo_server src/wss_echo_server.cc)
   target_include_directories(
@@ -237,7 +251,7 @@ else ()
   )
   target_link_libraries(
     wss_echo_server PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
-                            pthread
+                            Threads::Threads
   )
 
   add_executable(wss_echo_client src/wss_echo_client.cc)
@@ -248,7 +262,7 @@ else ()
   )
   target_link_libraries(
     wss_echo_client PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
-                            pthread
+                            Threads::Threads
   )
 
   add_executable(pjnath_demo src/pjnath_demo.cc)
