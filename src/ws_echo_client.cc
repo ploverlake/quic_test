@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include "asio_stub.hpp"
 #include "cxxopts.hpp"
 #include "websocketpp/client.hpp"
 #include "websocketpp/config/asio_no_tls_client.hpp"

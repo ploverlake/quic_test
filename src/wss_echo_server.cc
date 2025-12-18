@@ -1,6 +1,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include "asio_stub.hpp"
 #include "cxxopts.hpp"
 #include "websocketpp/config/asio.hpp"
 #include "websocketpp/server.hpp"
@@ -61,7 +62,15 @@ int main(int argc, char* argv[]) {
       websocketpp::lib::placeholders::_2));
   srv.set_tls_init_handler(
       websocketpp::lib::bind(&on_tls_init, websocketpp::lib::placeholders::_1));
-  srv.listen(port);
-  srv.start_accept();
+  srv.listen(port, init_ec);
+  if (init_ec) {
+    std::cout << "Listen failed: " << init_ec.message() << std::endl;
+    return 1;
+  }
+  srv.start_accept(init_ec);
+  if (init_ec) {
+    std::cout << "Start accept failed: " << init_ec.message() << std::endl;
+    return 1;
+  }
   srv.run();
 }

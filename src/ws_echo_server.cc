@@ -1,6 +1,7 @@
 #include <csignal>
 #include <iostream>
 #include <map>
+#include "asio_stub.hpp"
 #include "cxxopts.hpp"
 #include "websocketpp/config/asio_no_tls.hpp"
 #include "websocketpp/server.hpp"
@@ -65,8 +66,16 @@ int run_ws_server_with_port(int port) {
       &on_open, &srv, websocketpp::lib::placeholders::_1, &remotes));
   srv.set_close_handler(websocketpp::lib::bind(
       &on_close, &srv, websocketpp::lib::placeholders::_1, &remotes));
-  srv.listen(port);
-  srv.start_accept();
+  srv.listen(port, init_ec);
+  if (init_ec) {
+    std::cout << "Listen failed: " << init_ec.message() << std::endl;
+    return 1;
+  }
+  srv.start_accept(init_ec);
+  if (init_ec) {
+    std::cout << "Start accept failed: " << init_ec.message() << std::endl;
+    return 1;
+  }
   srv.run();
   return 0;
 }
