@@ -1,10 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
-# OpenSSL selection
-# Warning: lsquic does not support OpenSSL yet
-option(USE_OPENSSL "Use OpenSSL instead of bundled BoringSSL" OFF)
-
 # Build iOS static third_party libs only
 option(BUILD_IOS_LIBS "Build iOS static third_party libs only" OFF)
 option(BUILD_ANDROID_LIBS "Build Android libs" OFF)
@@ -29,46 +25,6 @@ set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
 
-if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
-  set(USE_OPENSSL
-      OFF
-      CACHE BOOL "Use OpenSSL instead of bundled BoringSSL" FORCE
-  )
-endif ()
-
-if (USE_OPENSSL)
-  find_package(OpenSSL REQUIRED)
-
-  # Variables for lsquic
-  set(LSQUIC_LIBSSL "OPENSSL")
-  set(SSLLIB_INCLUDE ${OPENSSL_INCLUDE_DIR})
-  set(LIBSSL_LIB ${OPENSSL_INCLUDE_DIR}/../lib)
-
-  # Canonical variables for examples
-  set(CURRENT_SSL_INCLUDES ${OPENSSL_INCLUDE_DIR})
-  set(CURRENT_SSL_LIB_ssl OpenSSL::SSL)
-  set(CURRENT_SSL_LIB_crypto OpenSSL::Crypto)
-else ()
-  # Use bundled BoringSSL, variables for lsquic
-  set(LSQUIC_LIBSSL "BORINGSSL")
-  set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
-  set(BORINGSSL_LIB_ssl ssl)
-  set(BORINGSSL_LIB_crypto crypto)
-
-  # Canonical variables for examples
-  set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
-  set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
-  set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
-endif ()
-
-set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
-                      ${CMAKE_BINARY_DIR}/third_party/libevent/include
-)
-set(EVENT_LIB event)
-
-# Not work
-# add_definitions(-DLSQUIC_ENABLE_HANDSHAKE_DISABLE=1)
-
 set(BUILD_SHARED_LIBS
     OFF
     CACHE BOOL "Build static libs" FORCE
@@ -88,6 +44,10 @@ set(LSQUIC_SHARED_LIB
 set(LSQUIC_TESTS
     OFF
     CACHE BOOL "Disable lsquic unit tests" FORCE
+)
+set(LIBUV_BUILD_SHARED
+    OFF
+    CACHE BOOL "Build libuv shared library" FORCE
 )
 set(EVENT__FORCE_KQUEUE_CHECK
     ON
@@ -121,6 +81,15 @@ set(EVENT__DISABLE_MBEDTLS
     ON
     CACHE BOOL "Disable libevent mbedTLS support" FORCE
 )
+
+# pipe2() is available in Android API >= 9, but some older NDK/Device
+# combinations might have issues or libevent detection might fail.
+# Forcing it OFF is a safe bet for compatibility.
+set(EVENT__HAVE_PIPE2
+    OFF
+    CACHE BOOL "Disable pipe2()" FORCE
+)
+
 set(PJNATH_WITH_UPNP
     OFF
     CACHE BOOL "Enable UPnP support" FORCE
@@ -129,32 +98,36 @@ set(PJLIB_WITH_SSL
     ""
     CACHE STRING "Disable pjlib SSL" FORCE
 )
-set(LIBUV_BUILD_SHARED
-    OFF
-    CACHE BOOL "Build libuv shared library" FORCE
+
+# Use bundled BoringSSL, variables for lsquic
+set(LSQUIC_LIBSSL "BORINGSSL")
+set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
+set(BORINGSSL_LIB_ssl ssl)
+set(BORINGSSL_LIB_crypto crypto)
+
+# Canonical variables for examples
+set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
+set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
+set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
+
+set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
+                      ${CMAKE_BINARY_DIR}/third_party/libevent/include
 )
+set(EVENT_LIB event)
+
+if (BUILD_ANDROID_LIBS)
+  # Android libc includes pthread, no explicit link needed.
+  set(CMAKE_THREAD_LIBS_INIT "")
+  set(CMAKE_HAVE_LIBC_PTHREAD 1)
+  set(CMAKE_USE_PTHREADS_INIT 1)
+  set(Threads_FOUND TRUE) # cmake-lint: disable=C0103
+endif ()
 
 if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   set(LSQUIC_BIN
       OFF
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
-
-  if (BUILD_ANDROID_LIBS)
-    # pipe2() is available in Android API >= 9, but some older NDK/Device
-    # combinations might have issues or libevent detection might fail.
-    # Forcing it OFF is a safe bet for compatibility.
-    set(EVENT__HAVE_PIPE2
-        OFF
-        CACHE BOOL "Disable pipe2()" FORCE
-    )
-
-    # Android libc includes pthread, no explicit link needed.
-    set(CMAKE_THREAD_LIBS_INIT "")
-    set(CMAKE_HAVE_LIBC_PTHREAD 1)
-    set(CMAKE_USE_PTHREADS_INIT 1)
-    set(Threads_FOUND TRUE) # cmake-lint: disable=C0103
-  endif ()
 
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
   set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -g")
@@ -171,6 +144,11 @@ if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   add_subdirectory(third_party/libjuice EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
 else ()
+  set(LSQUIC_BIN
+      ON
+      CACHE BOOL "Build example binaries of lsquic" FORCE
+  )
+
   # Prefer -pthread flag for threads support (Standard for Linux/macOS)
   set(THREADS_PREFER_PTHREAD_FLAG ON)
 
@@ -179,17 +157,12 @@ else ()
   # Add pjsip cmake module path
   list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
 
-  set(LSQUIC_BIN
-      ON
-      CACHE BOOL "Build example binaries of lsquic" FORCE
-  )
-
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -fno-exceptions -fno-rtti")
   add_compile_definitions(
     ASIO_STANDALONE ASIO_NO_EXCEPTIONS ASIO_NO_TYPEID CXXOPTS_NO_EXCEPTIONS
     CXXOPTS_NO_RTTI _WEBSOCKETPP_NO_EXCEPTIONS_
   )
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -fno-exceptions -fno-rtti")
 
   if (CUSTOM_BORINGSSL_PREFIX AND CUSTOM_BORINGSSL_PREFIX_SYMBOLS)
     set(BORINGSSL_PREFIX ${CUSTOM_BORINGSSL_PREFIX})
@@ -200,10 +173,7 @@ else ()
     add_compile_definitions(BORINGSSL_PREFIX=${BORINGSSL_PREFIX})
   endif ()
 
-  if (NOT USE_OPENSSL)
-    add_subdirectory(third_party/boringssl)
-  endif ()
-
+  add_subdirectory(third_party/boringssl EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/libevent EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/libuv EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
