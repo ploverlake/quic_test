@@ -31,6 +31,6 @@ READ_SYMBOLS_PROG="$BORINGSSL_ROOT/util/read_symbols.go"
 BORINGSSL_SYMBOLS_FILE="$PROG_DIR/boringssl_symbols.txt"
 
 cd "$BORINGSSL_ROOT"
-green_echo "Generating boringssl symbols from: ${ARCHIVE_FILES[@]}"
+green_echo "Generating boringssl symbols from: ${ARCHIVE_FILES[*]}"
 green_echo "Output file: $BORINGSSL_SYMBOLS_FILE"
 "$GO_PROG" run "$READ_SYMBOLS_PROG" -out "$BORINGSSL_SYMBOLS_FILE" "${ARCHIVE_FILES[@]}"

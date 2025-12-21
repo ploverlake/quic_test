@@ -7,9 +7,11 @@ BUILD_DIR="$PROJECT_ROOT_DIR/build/example"
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 
 clean=0
-while getopts ":c" opt; do
+no_prefix=0
+while getopts ":cn" opt; do
   case "$opt" in
     c) clean=1 ;;
+    n) no_prefix=1 ;;
     *) ;;
   esac
 done
@@ -26,13 +28,23 @@ if [ "$clean" -eq 1 ]; then
 fi
 
 mkdir -p "$BUILD_DIR"
-cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_DIR" \
-  -Wno-dev \
-  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DBUILD_IOS_LIBS=OFF \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST \
-  -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="${PROG_DIR}/boringssl_symbols.txt"
+CMAKE_ARGS=(
+  -G Ninja
+  -S "$PROJECT_ROOT_DIR"
+  -B "$BUILD_DIR"
+  -Wno-dev
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+  -DCMAKE_BUILD_TYPE=Debug
+)
+
+if [ "$no_prefix" -eq 0 ]; then
+  CMAKE_ARGS+=(
+    -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST
+    -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$PROG_DIR/boringssl_symbols.txt"
+  )
+fi
+
+cmake "${CMAKE_ARGS[@]}"
 echo ""
 
 cmake --build "$BUILD_DIR"
