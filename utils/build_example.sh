@@ -35,6 +35,7 @@ CMAKE_ARGS=(
   -Wno-dev
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   -DCMAKE_BUILD_TYPE=Debug
+  -DCUSTOM_CONFIG_ROOT="$PROJECT_ROOT_DIR/config"
 )
 
 if [ "$no_prefix" -eq 0 ]; then

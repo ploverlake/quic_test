@@ -21,6 +21,7 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 - `third_party/lsquic/` QUIC library + demo apps — v4.4.0
 - `third_party/pjsip/` only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
 - `third_party/websocketpp/` WebSocket library (header-only) — develop(b9aeec6)
+- `third_party/rapidyaml/` YAML library — v0.10.0
 
 ### Targets
 

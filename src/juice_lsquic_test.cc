@@ -1,5 +1,6 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <atomic>
@@ -8,7 +9,10 @@
 #include <cstdarg>
 #include <ctime>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -19,6 +23,8 @@
 #include "openssl/rsa.h"
 #include "openssl/ssl.h"
 #include "openssl/x509.h"
+#include "ryml.hpp"
+#include "ryml_std.hpp"
 #include "uv.h"
 
 #define USE_EARLIEST_ADV_TICK 0
@@ -86,6 +92,8 @@ struct peer_ctx {
 struct endpoint_ctx {
   char name;
   int port;
+  std::string stun_host;
+  uint16_t stun_port;
   std::atomic<bool> completed;
   juice_agent_t* agent;
   msg_queue* inbox;
@@ -126,7 +134,9 @@ static void init_endpoint(endpoint_ctx* ctx,
                           int port,
                           msg_queue* inbox,
                           msg_queue* outbox,
-                          int is_client) {
+                          int is_client,
+                          std::string stun_host,
+                          uint16_t stun_port) {
   ctx->name = name;
   ctx->port = port;
   ctx->completed = false;
@@ -139,6 +149,8 @@ static void init_endpoint(endpoint_ctx* ctx,
   ctx->is_client = is_client;
   ctx->loop = nullptr;
   ctx->stream = nullptr;
+  ctx->stun_host = stun_host;
+  ctx->stun_port = stun_port;
   ctx->conn = nullptr;
 }
 
@@ -484,10 +496,11 @@ static void endpoint_thread(endpoint_ctx* ctx) {
   ctx->conn = nullptr;
   uv_async_init(ctx->loop, &ctx->async_packet, async_pkt_cb);
   ctx->async_packet.data = ctx;
+
   juice_config_t cfg;
   memset(&cfg, 0, sizeof(cfg));
-  cfg.stun_server_host = "stun.l.google.com";
-  cfg.stun_server_port = 19302;
+  cfg.stun_server_host = ctx->stun_host.c_str();
+  cfg.stun_server_port = ctx->stun_port;
   cfg.concurrency_mode = JUICE_CONCURRENCY_MODE_THREAD;
   cfg.local_port_range_begin = (uint16_t)ctx->port;
   cfg.local_port_range_end = (uint16_t)ctx->port;
@@ -642,6 +655,52 @@ static void endpoint_thread(endpoint_ctx* ctx) {
   uv_run(ctx->loop, UV_RUN_DEFAULT);
 }
 
+static std::optional<std::pair<std::string, uint16_t>> get_stun_server() {
+#ifndef CONFIG_ROOT
+  std::string config_file = "";
+#else
+  std::string config_file = std::string(CONFIG_ROOT) + "/config.yaml";
+#endif
+
+  if (!std::filesystem::exists(config_file)) {
+    ts_print("[ERROR] Config file '%s' does not exist\n", config_file.c_str());
+    return std::nullopt;
+  }
+
+  std::ifstream ifs(config_file);
+  if (!ifs.is_open()) {
+    ts_print("[ERROR] Failed to open config file '%s'\n", config_file.c_str());
+    return std::nullopt;
+  }
+
+  std::string stun_host;
+  uint16_t stun_port = 0;
+
+  std::string content((std::istreambuf_iterator<char>(ifs)),
+                      std::istreambuf_iterator<char>());
+  ryml::Tree tree = ryml::parse_in_arena(ryml::to_csubstr(content));
+  if (tree.rootref().has_child("stun_server")) {
+    auto stun = tree["stun_server"];
+    if (stun.has_child("host")) {
+      stun["host"] >> stun_host;
+    }
+    if (stun.has_child("port")) {
+      stun["port"] >> stun_port;
+    }
+  }
+
+  if (stun_host.empty()) {
+    ts_print("[ERROR] stun host is empty\n");
+    return std::nullopt;
+  }
+  if (stun_port == 0) {
+    ts_print("[ERROR] stun port is 0\n");
+    return std::nullopt;
+  }
+
+  return std::make_pair(stun_host, stun_port);
+}
+
 int main(int argc, char** argv) {
   cxxopts::Options options("juice_lsquic_test", "lsquic + libjuice test");
   options.add_options()("v,verbose", "Enable verbose logs",
@@ -654,6 +713,15 @@ int main(int argc, char** argv) {
   }
 
   bool verbose = result["verbose"].as<bool>();
+
+  auto stun_opt = get_stun_server();
+  if (!stun_opt) {
+    ts_print("[ERROR] Failed to get stun server\n");
+    return -1;
+  }
+  auto [stun_host, stun_port] = *stun_opt;
+
+  ts_print("[INFO] stun_host=%s, stun_port=%d\n", stun_host.c_str(), stun_port);
 
   juice_set_log_level(verbose ? JUICE_LOG_LEVEL_DEBUG : JUICE_LOG_LEVEL_NONE);
   juice_set_log_handler(jlog_cb);
@@ -672,10 +740,10 @@ int main(int argc, char** argv) {
   init_queue(&b_to_a);
 
   endpoint_ctx a;
-  init_endpoint(&a, 'A', 50001, &a_to_b, &b_to_a, 1);
+  init_endpoint(&a, 'A', 50001, &a_to_b, &b_to_a, 1, stun_host, stun_port);
 
   endpoint_ctx b;
-  init_endpoint(&b, 'B', 60001, &b_to_a, &a_to_b, 0);
+  init_endpoint(&b, 'B', 60001, &b_to_a, &a_to_b, 0, stun_host, stun_port);
 
   std::thread ta(endpoint_thread, &a);
   std::thread tb(endpoint_thread, &b);
