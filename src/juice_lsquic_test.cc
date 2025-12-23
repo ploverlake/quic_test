@@ -3,14 +3,18 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
+#include <cstdlib>
 #include <ctime>
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -60,29 +64,32 @@ static int lsq_log_buf(void* logger_ctx, const char* buf, size_t len) {
   return 0;
 }
 
-static void parse_addr(const char* s, struct sockaddr_in* out) {
-  char tmp[JUICE_MAX_ADDRESS_STRING_LEN];
-  strncpy(tmp, s, sizeof(tmp));
-  tmp[sizeof(tmp) - 1] = '\0';
-  char* colon = strrchr(tmp, ':');
-  if (!colon)
-    return;
-  *colon = '\0';
-  int port = atoi(colon + 1);
-  memset(out, 0, sizeof(*out));
-  out->sin_family = AF_INET;
-  out->sin_port = htons((uint16_t)port);
-  inet_pton(AF_INET, tmp, &out->sin_addr);
+static bool parse_addr(const char* s, struct sockaddr_in* out) {
+  std::string tmp = s ? s : "";
+  auto pos = tmp.rfind(':');
+  if (pos == std::string::npos) {
+    return false;
+  }
+
+  const std::string host = tmp.substr(0, pos);
+  const int port = std::atoi(tmp.c_str() + pos + 1);
+
+  struct sockaddr_in sa = {};
+  sa.sin_family = AF_INET;
+  sa.sin_port = htons((uint16_t)port);
+  inet_pton(AF_INET, host.c_str(), &sa.sin_addr);
+  *out = sa;
+  return true;
 }
 
 struct msg_queue {
   std::mutex m;
   std::condition_variable cv;
   std::deque<std::string> cands;
-  bool remote_gathering_done;
-  bool has_remote_sdp;
-  char remote_sdp[JUICE_MAX_SDP_STRING_LEN];
-  bool server_ready;
+  bool remote_gathering_done = false;
+  bool has_remote_sdp = false;
+  std::array<char, JUICE_MAX_SDP_STRING_LEN> remote_sdp = {};
+  bool server_ready = false;
 };
 
 struct peer_ctx {
@@ -90,6 +97,35 @@ struct peer_ctx {
 };
 
 struct endpoint_ctx {
+  endpoint_ctx(char name_,
+               int port_,
+               msg_queue* inbox_,
+               msg_queue* outbox_,
+               int is_client_,
+               std::string stun_host_,
+               uint16_t stun_port_)
+      : name(name_),
+        port(port_),
+        stun_host(std::move(stun_host_)),
+        stun_port(stun_port_),
+        completed(false),
+        agent(nullptr),
+        inbox(inbox_),
+        outbox(outbox_),
+        local_addr{},
+        remote_addr{},
+        local_sa{},
+        remote_sa{},
+        engine(nullptr),
+        is_client(is_client_),
+        loop(nullptr),
+        engine_timer{},
+        hello_timer{},
+        async_packet{},
+        stream(nullptr),
+        should_send(false),
+        conn(nullptr) {}
+
   char name;
   int port;
   std::string stun_host;
@@ -98,8 +134,8 @@ struct endpoint_ctx {
   juice_agent_t* agent;
   msg_queue* inbox;
   msg_queue* outbox;
-  char local_addr[JUICE_MAX_ADDRESS_STRING_LEN];
-  char remote_addr[JUICE_MAX_ADDRESS_STRING_LEN];
+  std::array<char, JUICE_MAX_ADDRESS_STRING_LEN> local_addr;
+  std::array<char, JUICE_MAX_ADDRESS_STRING_LEN> remote_addr;
   struct sockaddr_in local_sa;
   struct sockaddr_in remote_sa;
   lsquic_engine_t* engine;
@@ -123,41 +159,10 @@ struct conn_ctx {
   endpoint_ctx* ep;
 };
 
-static void init_queue(msg_queue* q) {
-  q->remote_gathering_done = false;
-  q->has_remote_sdp = false;
-  q->server_ready = false;
-}
-
-static void init_endpoint(endpoint_ctx* ctx,
-                          char name,
-                          int port,
-                          msg_queue* inbox,
-                          msg_queue* outbox,
-                          int is_client,
-                          std::string stun_host,
-                          uint16_t stun_port) {
-  ctx->name = name;
-  ctx->port = port;
-  ctx->completed = false;
-  ctx->agent = nullptr;
-  ctx->inbox = inbox;
-  ctx->outbox = outbox;
-  memset(ctx->local_addr, 0, sizeof(ctx->local_addr));
-  memset(ctx->remote_addr, 0, sizeof(ctx->remote_addr));
-  ctx->engine = nullptr;
-  ctx->is_client = is_client;
-  ctx->loop = nullptr;
-  ctx->stream = nullptr;
-  ctx->stun_host = stun_host;
-  ctx->stun_port = stun_port;
-  ctx->conn = nullptr;
-}
-
 static void on_state_changed(juice_agent_t* agent,
                              juice_state_t state,
                              void* user_ptr) {
-  endpoint_ctx* ctx = (endpoint_ctx*)user_ptr;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(user_ptr);
   ts_print("[JUICE %c] state=%s\n", ctx->name, juice_state_to_string(state));
   if (state == JUICE_STATE_COMPLETED) {
     ctx->completed = true;
@@ -169,7 +174,7 @@ static void on_state_changed(juice_agent_t* agent,
 static void on_candidate(juice_agent_t* agent,
                          const char* sdp,
                          void* user_ptr) {
-  endpoint_ctx* ctx = (endpoint_ctx*)user_ptr;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(user_ptr);
   ts_print("[JUICE %c] got local candidate %s\n", ctx->name, sdp);
 
   // char full[JUICE_MAX_SDP_STRING_LEN];
@@ -184,7 +189,7 @@ static void on_candidate(juice_agent_t* agent,
 }
 
 static void on_gathering_done(juice_agent_t* agent, void* user_ptr) {
-  endpoint_ctx* ctx = (endpoint_ctx*)user_ptr;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(user_ptr);
   ts_print("[JUICE %c] local gathering done\n", ctx->name);
 
   // char full[JUICE_MAX_SDP_STRING_LEN];
@@ -202,7 +207,7 @@ static void on_recv(juice_agent_t* agent,
                     const char* data,
                     size_t size,
                     void* user_ptr) {
-  endpoint_ctx* ctx = (endpoint_ctx*)user_ptr;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(user_ptr);
   std::vector<unsigned char> pkt(size);
   memcpy(pkt.data(), data, size);
   {
@@ -250,41 +255,47 @@ static struct ssl_ctx_st* get_ssl_ctx(void* peer_ctx0,
     SSL_CTX_set_default_verify_paths(server_ctx);
 
     // Generate a self-signed certificate
-    X509* cert = X509_new();
-    ASN1_INTEGER_set(X509_get_serialNumber(cert), 1);
-    X509_gmtime_adj(X509_getm_notBefore(cert), 0);
-    X509_gmtime_adj(X509_getm_notAfter(cert), 31536000L);
+    auto cert =
+        std::unique_ptr<X509, decltype(&X509_free)>(X509_new(), X509_free);
+    if (!cert) {
+      return nullptr;
+    }
+    ASN1_INTEGER_set(X509_get_serialNumber(cert.get()), 1);
+    X509_gmtime_adj(X509_getm_notBefore(cert.get()), 0);
+    X509_gmtime_adj(X509_getm_notAfter(cert.get()), 31536000L);
 
     // Set the subject name in the certificate
-    X509_NAME* name = X509_NAME_new();
-    X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
-                               (const unsigned char*)"juice_lsquic_test", -1,
-                               -1, 0);
-    X509_set_subject_name(cert, name);
-    X509_set_issuer_name(cert, name);
-    X509_NAME_free(name);
+    auto name = std::unique_ptr<X509_NAME, decltype(&X509_NAME_free)>(
+        X509_NAME_new(), X509_NAME_free);
+    if (!name) {
+      return nullptr;
+    }
+    X509_NAME_add_entry_by_txt(
+        name.get(), "CN", MBSTRING_ASC,
+        reinterpret_cast<const unsigned char*>("juice_lsquic_test"), -1, -1, 0);
+    X509_set_subject_name(cert.get(), name.get());
+    X509_set_issuer_name(cert.get(), name.get());
 
     // Generate a RSA key pair
-    EVP_PKEY* pkey = EVP_PKEY_new();
-    RSA* rsa = RSA_new();
-    BIGNUM* e = BN_new();
-    BN_set_word(e, RSA_F4);
-    RSA_generate_key_ex(rsa, 2048, e, nullptr);
-    EVP_PKEY_assign_RSA(pkey, rsa);
-    BN_free(e);
+    auto pkey = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(
+        EVP_PKEY_new(), EVP_PKEY_free);
+    auto rsa = std::unique_ptr<RSA, decltype(&RSA_free)>(RSA_new(), RSA_free);
+    auto e = std::unique_ptr<BIGNUM, decltype(&BN_free)>(BN_new(), BN_free);
+    if (!pkey || !rsa || !e) {
+      return nullptr;
+    }
+    BN_set_word(e.get(), RSA_F4);
+    RSA_generate_key_ex(rsa.get(), 2048, e.get(), nullptr);
+    EVP_PKEY_assign_RSA(pkey.get(), rsa.release());
 
     // Set the public key in the certificate
-    X509_set_pubkey(cert, pkey);
-    X509_sign(cert, pkey, EVP_sha256());
+    X509_set_pubkey(cert.get(), pkey.get());
+    X509_sign(cert.get(), pkey.get(), EVP_sha256());
 
     // Set the certificate in the SSL context
-    SSL_CTX_use_certificate(server_ctx, cert);
-    SSL_CTX_use_PrivateKey(server_ctx, pkey);
+    SSL_CTX_use_certificate(server_ctx, cert.get());
+    SSL_CTX_use_PrivateKey(server_ctx, pkey.get());
     SSL_CTX_check_private_key(server_ctx);
-
-    // Free the certificate and private key
-    X509_free(cert);
-    EVP_PKEY_free(pkey);
 
     // Set the verify mode in the SSL context
     SSL_CTX_set_verify(server_ctx, SSL_VERIFY_NONE, nullptr);
@@ -295,7 +306,7 @@ static struct ssl_ctx_st* get_ssl_ctx(void* peer_ctx0,
 }
 
 static void on_hsk_done(lsquic_conn_t* c, enum lsquic_hsk_status s) {
-  conn_ctx* cc = (conn_ctx*)lsquic_conn_get_ctx(c);
+  conn_ctx* cc = reinterpret_cast<conn_ctx*>(lsquic_conn_get_ctx(c));
   char who = cc && cc->ep ? cc->ep->name : '?';
   if (s == LSQ_HSK_OK) {
     ts_print("[LSQUIC %c] Handshake done!\n", who);
@@ -306,19 +317,21 @@ static void on_hsk_done(lsquic_conn_t* c, enum lsquic_hsk_status s) {
 }
 
 static lsquic_conn_ctx_t* on_new_conn(void* stream_if_ctx, lsquic_conn_t* c) {
-  endpoint_ctx* ep = (endpoint_ctx*)stream_if_ctx;
+  endpoint_ctx* ep = static_cast<endpoint_ctx*>(stream_if_ctx);
   const struct sockaddr* local;
   const struct sockaddr* peer;
   if (lsquic_conn_get_sockaddr(c, &local, &peer) == 0) {
     char lbuf[128], pbuf[128];
     if (local->sa_family == AF_INET) {
-      const struct sockaddr_in* sa4 = (const struct sockaddr_in*)local;
+      const struct sockaddr_in* sa4 =
+          reinterpret_cast<const struct sockaddr_in*>(local);
       inet_ntop(AF_INET, &sa4->sin_addr, lbuf, sizeof(lbuf));
       size_t len = strlen(lbuf);
       snprintf(lbuf + len, sizeof(lbuf) - len, ":%hu", ntohs(sa4->sin_port));
     }
     if (peer->sa_family == AF_INET) {
-      const struct sockaddr_in* sa4 = (const struct sockaddr_in*)peer;
+      const struct sockaddr_in* sa4 =
+          reinterpret_cast<const struct sockaddr_in*>(peer);
       inet_ntop(AF_INET, &sa4->sin_addr, pbuf, sizeof(pbuf));
       size_t len = strlen(pbuf);
       snprintf(pbuf + len, sizeof(pbuf) - len, ":%hu", ntohs(sa4->sin_port));
@@ -326,29 +339,26 @@ static lsquic_conn_ctx_t* on_new_conn(void* stream_if_ctx, lsquic_conn_t* c) {
     ts_print("[LSQUIC %c] New connection! local=%s peer=%s\n", ep->name, lbuf,
              pbuf);
   }
-  conn_ctx* cc = (conn_ctx*)malloc(sizeof(*cc));
-  cc->ep = ep;
-  return (lsquic_conn_ctx_t*)cc;
+  return reinterpret_cast<lsquic_conn_ctx_t*>(new conn_ctx{ep});
 }
 
 static lsquic_stream_ctx_t* on_new_stream(void* stream_if_ctx,
                                           lsquic_stream_t* s) {
-  endpoint_ctx* ep = (endpoint_ctx*)stream_if_ctx;
-  stream_ctx* c = (stream_ctx*)malloc(sizeof(*c));
-  c->ep = ep;
+  endpoint_ctx* ep = static_cast<endpoint_ctx*>(stream_if_ctx);
+  stream_ctx* c = new stream_ctx{ep};
   ep->stream = s;
   if (ep->is_client)
     lsquic_stream_wantwrite(s, 1);
   lsquic_stream_wantread(s, 1);
-  ts_print("[LSQUIC %c] new stream=%p\n", ep->name, (void*)s);
-  return (lsquic_stream_ctx_t*)c;
+  ts_print("[LSQUIC %c] new stream=%p\n", ep->name, static_cast<void*>(s));
+  return reinterpret_cast<lsquic_stream_ctx_t*>(c);
 }
 
 static void on_read(lsquic_stream_t* s, lsquic_stream_ctx_t* h) {
   char buf[4096];
   ssize_t n = lsquic_stream_read(s, buf, sizeof(buf));
   if (n > 0) {
-    stream_ctx* c = (stream_ctx*)h;
+    stream_ctx* c = reinterpret_cast<stream_ctx*>(h);
     ts_print("[LSQUIC %c] received: %.*s\n", c->ep->name, (int)n, buf);
     if (!c->ep->is_client) {
       const char* reply = "Received Hello World";
@@ -359,7 +369,7 @@ static void on_read(lsquic_stream_t* s, lsquic_stream_ctx_t* h) {
   }
 }
 static void on_write(lsquic_stream_t* s, lsquic_stream_ctx_t* h) {
-  stream_ctx* c = (stream_ctx*)h;
+  stream_ctx* c = reinterpret_cast<stream_ctx*>(h);
   if (!c->ep->is_client) {
     lsquic_stream_wantwrite(s, 0);
     return;
@@ -385,22 +395,22 @@ static void on_write(lsquic_stream_t* s, lsquic_stream_ctx_t* h) {
 }
 
 static void on_close(lsquic_stream_t* s, lsquic_stream_ctx_t* h) {
-  free(h);
+  delete reinterpret_cast<stream_ctx*>(h);
 }
 
 static void on_conn_closed(lsquic_conn_t* c) {
-  conn_ctx* cc = (conn_ctx*)lsquic_conn_get_ctx(c);
+  conn_ctx* cc = reinterpret_cast<conn_ctx*>(lsquic_conn_get_ctx(c));
   if (cc) {
     if (cc->ep)
       ts_print("[LSQUIC %c] conn closed\n", cc->ep->name);
-    free(cc);
+    delete cc;
   }
 }
 
 static int packets_out(void* ctx0,
                        const struct lsquic_out_spec* spec,
                        unsigned n) {
-  peer_ctx* p = (peer_ctx*)ctx0;
+  peer_ctx* p = static_cast<peer_ctx*>(ctx0);
   unsigned sent = 0;
   for (unsigned i = 0; i < n; ++i) {
     size_t total = 0;
@@ -412,9 +422,9 @@ static int packets_out(void* ctx0,
       memcpy(buf.data() + off, spec[i].iov[j].iov_base, spec[i].iov[j].iov_len);
       off += spec[i].iov[j].iov_len;
     }
-    juice_agent_t* agent =
-        (juice_agent_t*)(spec[i].peer_ctx ? spec[i].peer_ctx : p->agent);
-    int r = juice_send(agent, (const char*)buf.data(), total);
+    juice_agent_t* agent = static_cast<juice_agent_t*>(
+        spec[i].peer_ctx ? spec[i].peer_ctx : p->agent);
+    int r = juice_send(agent, reinterpret_cast<const char*>(buf.data()), total);
     if (r == 0)
       sent++;
     else
@@ -424,7 +434,7 @@ static int packets_out(void* ctx0,
 }
 
 static void async_pkt_cb(uv_async_t* handle) {
-  endpoint_ctx* ctx = (endpoint_ctx*)handle->data;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(handle->data);
   if (!ctx->engine)
     return;
   for (;;) {
@@ -437,10 +447,11 @@ static void async_pkt_cb(uv_async_t* handle) {
       pkt = std::move(ctx->pkt_q.front());
       ctx->pkt_q.pop_front();
     }
-    int rc = lsquic_engine_packet_in(ctx->engine, pkt.data(), pkt.size(),
-                                     (const struct sockaddr*)&ctx->local_sa,
-                                     (const struct sockaddr*)&ctx->remote_sa,
-                                     (void*)ctx->agent, 0);
+    int rc = lsquic_engine_packet_in(
+        ctx->engine, pkt.data(), pkt.size(),
+        reinterpret_cast<const struct sockaddr*>(&ctx->local_sa),
+        reinterpret_cast<const struct sockaddr*>(&ctx->remote_sa), ctx->agent,
+        0);
   }
   lsquic_engine_process_conns(ctx->engine);
   if (lsquic_engine_has_unsent_packets(ctx->engine))
@@ -448,7 +459,7 @@ static void async_pkt_cb(uv_async_t* handle) {
 }
 
 static void engine_timer_cb(uv_timer_t* handle) {
-  endpoint_ctx* ctx = (endpoint_ctx*)handle->data;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(handle->data);
   if (!ctx->engine)
     return;
   lsquic_engine_process_conns(ctx->engine);
@@ -469,7 +480,7 @@ static void engine_timer_cb(uv_timer_t* handle) {
 }
 
 static void hello_timer_cb(uv_timer_t* handle) {
-  endpoint_ctx* ctx = (endpoint_ctx*)handle->data;
+  endpoint_ctx* ctx = static_cast<endpoint_ctx*>(handle->data);
   if (ctx->is_client && ctx->stream) {
     ctx->should_send = true;
     lsquic_stream_wantwrite(ctx->stream, 1);
@@ -515,9 +526,9 @@ static void endpoint_thread(endpoint_ctx* ctx) {
   juice_get_local_description(ctx->agent, sdp_local, sizeof(sdp_local));
   {
     std::lock_guard<std::mutex> lk(ctx->outbox->m);
-    strncpy(ctx->outbox->remote_sdp, sdp_local,
-            sizeof(ctx->outbox->remote_sdp));
-    ctx->outbox->remote_sdp[sizeof(ctx->outbox->remote_sdp) - 1] = '\0';
+    strncpy(ctx->outbox->remote_sdp.data(), sdp_local,
+            ctx->outbox->remote_sdp.size());
+    ctx->outbox->remote_sdp[ctx->outbox->remote_sdp.size() - 1] = '\0';
     ctx->outbox->has_remote_sdp = true;
   }
   ctx->outbox->cv.notify_all();
@@ -529,7 +540,7 @@ static void endpoint_thread(endpoint_ctx* ctx) {
 
   {
     std::unique_lock<std::mutex> lock(ctx->inbox->m);
-    juice_set_remote_description(ctx->agent, ctx->inbox->remote_sdp);
+    juice_set_remote_description(ctx->agent, ctx->inbox->remote_sdp.data());
   }
 
   juice_gather_candidates(ctx->agent);
@@ -583,10 +594,10 @@ static void endpoint_thread(endpoint_ctx* ctx) {
   char remote[JUICE_MAX_ADDRESS_STRING_LEN];
   if (juice_get_selected_addresses(ctx->agent, local, sizeof(local), remote,
                                    sizeof(remote)) == 0) {
-    strncpy(ctx->local_addr, local, sizeof(ctx->local_addr));
-    ctx->local_addr[sizeof(ctx->local_addr) - 1] = '\0';
-    strncpy(ctx->remote_addr, remote, sizeof(ctx->remote_addr));
-    ctx->remote_addr[sizeof(ctx->remote_addr) - 1] = '\0';
+    strncpy(ctx->local_addr.data(), local, ctx->local_addr.size());
+    ctx->local_addr[ctx->local_addr.size() - 1] = '\0';
+    strncpy(ctx->remote_addr.data(), remote, ctx->remote_addr.size());
+    ctx->remote_addr[ctx->remote_addr.size() - 1] = '\0';
     parse_addr(local, &ctx->local_sa);
     parse_addr(remote, &ctx->remote_sa);
     ts_print("[JUICE %c] selected local=%s remote=%s\n", ctx->name, local,
@@ -608,7 +619,8 @@ static void endpoint_thread(endpoint_ctx* ctx) {
   api.ea_alpn = "quic-raw";
   api.ea_stream_if_ctx = ctx;
   ctx->engine = lsquic_engine_new(ctx->is_client ? 0 : LSENG_SERVER, &api);
-  ts_print("[LSQUIC %c] new engine=%p\n", ctx->name, (void*)ctx->engine);
+  ts_print("[LSQUIC %c] new engine=%p\n", ctx->name,
+           static_cast<void*>(ctx->engine));
   if (!ctx->engine) {
     ts_print("[LSQUIC %c] failed to create engine\n", ctx->name);
     return;
@@ -641,11 +653,13 @@ static void endpoint_thread(endpoint_ctx* ctx) {
       ctx->inbox->cv.wait(lock, [&] { return ctx->inbox->server_ready; });
     }
     lsquic_conn_t* conn = lsquic_engine_connect(
-        ctx->engine, N_LSQVER, (const struct sockaddr*)&ctx->local_sa,
-        (const struct sockaddr*)&ctx->remote_sa, (void*)ctx->agent, nullptr,
-        nullptr, 0, nullptr, 0, nullptr, 0);
+        ctx->engine, N_LSQVER,
+        reinterpret_cast<const struct sockaddr*>(&ctx->local_sa),
+        reinterpret_cast<const struct sockaddr*>(&ctx->remote_sa), ctx->agent,
+        nullptr, nullptr, 0, nullptr, 0, nullptr, 0);
     ts_print("[LSQUIC %c] connect conn=%p local=%s remote=%s\n", ctx->name,
-             (void*)conn, ctx->local_addr, ctx->remote_addr);
+             static_cast<void*>(conn), ctx->local_addr.data(),
+             ctx->remote_addr.data());
     ctx->conn = conn;
 
     uv_timer_init(ctx->loop, &ctx->hello_timer);
@@ -735,15 +749,8 @@ int main(int argc, char** argv) {
   lsquic_global_init(LSQUIC_GLOBAL_CLIENT | LSQUIC_GLOBAL_SERVER);
 
   msg_queue a_to_b, b_to_a;
-
-  init_queue(&a_to_b);
-  init_queue(&b_to_a);
-
-  endpoint_ctx a;
-  init_endpoint(&a, 'A', 50001, &a_to_b, &b_to_a, 1, stun_host, stun_port);
-
-  endpoint_ctx b;
-  init_endpoint(&b, 'B', 60001, &b_to_a, &a_to_b, 0, stun_host, stun_port);
+  endpoint_ctx a('A', 50001, &a_to_b, &b_to_a, 1, stun_host, stun_port);
+  endpoint_ctx b('B', 60001, &b_to_a, &a_to_b, 0, stun_host, stun_port);
 
   std::thread ta(endpoint_thread, &a);
   std::thread tb(endpoint_thread, &b);
