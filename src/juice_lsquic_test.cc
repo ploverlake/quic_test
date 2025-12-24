@@ -95,26 +95,26 @@ class Endpoint {
            std::string stun_host,
            uint16_t stun_port)
       : name_(name),
+        is_client_(is_client),
         port_(port),
         stun_host_(std::move(stun_host)),
         stun_port_(stun_port),
         completed_(false),
-        agent_(nullptr),
+        should_send_(false),
         inbox_(inbox),
         outbox_(outbox),
+        agent_(nullptr),
         local_addr_{},
         remote_addr_{},
         local_sa_{},
         remote_sa_{},
-        engine_(nullptr),
-        is_client_(is_client),
         loop_(nullptr),
         engine_timer_{},
         hello_timer_{},
         async_packet_{},
-        stream_(nullptr),
-        should_send_(false),
-        conn_(nullptr) {}
+        engine_(nullptr),
+        conn_(nullptr),
+        stream_(nullptr) {}
 
   ~Endpoint() {
     // Cleanup handled in run loop or separate method if needed
@@ -657,29 +657,40 @@ class Endpoint {
       .on_hsk_done = on_hsk_done,
   };
 
+  // Configuration
   char name_;
+  int is_client_;
   int port_;
   std::string stun_host_;
   uint16_t stun_port_;
+
+  // Synchronization & State
   std::atomic<bool> completed_;
-  juice_agent_t* agent_;
+  std::atomic<bool> should_send_;
   msg_queue* inbox_;
   msg_queue* outbox_;
+
+  // Network / Juice
+  juice_agent_t* agent_;
   std::array<char, JUICE_MAX_ADDRESS_STRING_LEN> local_addr_;
   std::array<char, JUICE_MAX_ADDRESS_STRING_LEN> remote_addr_;
   struct sockaddr_in local_sa_;
   struct sockaddr_in remote_sa_;
-  lsquic_engine_t* engine_;
-  int is_client_;
+
+  // Libuv Loop & Handles
   uv_loop_t* loop_;
   uv_timer_t engine_timer_;
   uv_timer_t hello_timer_;
   uv_async_t async_packet_;
+
+  // Packet Queue
   std::mutex pkt_m_;
   std::deque<std::vector<unsigned char>> pkt_q_;
-  lsquic_stream_t* stream_;
-  std::atomic<bool> should_send_;
+
+  // LSQUIC Engine & Objects
+  lsquic_engine_t* engine_;
   lsquic_conn_t* conn_;
+  lsquic_stream_t* stream_;
 };
 
 static std::optional<std::pair<std::string, uint16_t>> get_stun_server() {
