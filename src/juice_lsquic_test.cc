@@ -56,6 +56,29 @@ static void ts_print(const char* fmt, ...) {
   fflush(stdout);
 }
 
+static const char* get_ver_str(enum lsquic_version ver) {
+  switch (ver) {
+    case LSQVER_043:
+      return "Q043";
+    case LSQVER_046:
+      return "Q046";
+    case LSQVER_050:
+      return "Q050";
+    case LSQVER_ID27:
+      return "IETF-Draft-27";
+    case LSQVER_ID29:
+      return "IETF-Draft-29";
+    case LSQVER_I001:
+      return "IETF-v1";
+    case LSQVER_I002:
+      return "IETF-v2";
+    case LSQVER_RESVED:
+      return "Reserved";
+    default:
+      return "Unknown";
+  }
+}
+
 static void jlog_cb(juice_log_level_t level, const char* message) {
   static const char* log_level_names[] = {"VERBOSE", "DEBUG", "INFO",
                                           "WARN",    "ERROR", "FATAL"};
@@ -228,7 +251,7 @@ class Endpoint {
 
     struct lsquic_engine_settings se;
     lsquic_engine_init_settings(&se, is_client_ ? 0 : LSENG_SERVER);
-    se.es_versions = LSQUIC_IETF_VERSIONS;
+    se.es_versions = LSQUIC_SUPPORTED_VERSIONS;
     se.es_rw_once = 1;
     struct lsquic_engine_api api = {0};
     api.ea_settings = &se;
@@ -473,7 +496,10 @@ class Endpoint {
     conn_ctx* cc = reinterpret_cast<conn_ctx*>(lsquic_conn_get_ctx(c));
     char who = cc && cc->ep ? cc->ep->name_ : '?';
     if (s == LSQ_HSK_OK) {
-      ts_print("[LSQUIC %c] Handshake done!\n", who);
+      enum lsquic_version ver = lsquic_conn_quic_version(c);
+      ts_print(
+          "[LSQUIC %c] Handshake done, negotiated version is %s (%s, %d)\n",
+          who, get_ver_str(ver), lsquic_ver2str[ver], ver);
       lsquic_conn_make_stream(c);
     } else {
       ts_print("[LSQUIC %c] Handshake failed!\n", who);
