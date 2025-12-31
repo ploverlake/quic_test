@@ -195,12 +195,15 @@ else ()
   add_subdirectory(third_party/boringssl EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/libevent EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/libuv EXCLUDE_FROM_ALL)
-  add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
-  add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)
-  add_subdirectory(third_party/pjsip/pjnath EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/libjuice EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
+
+  if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
+    add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
+    add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)
+    add_subdirectory(third_party/pjsip/pjnath EXCLUDE_FROM_ALL)
+  endif ()
 
   add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
   target_include_directories(
@@ -259,12 +262,14 @@ else ()
                             Threads::Threads
   )
 
-  add_executable(pjnath_demo src/pjnath_demo.cc)
-  target_include_directories(
-    pjnath_demo
-    PRIVATE third_party/pjsip/pjlib/include
-            third_party/pjsip/pjlib-util/include
-            third_party/pjsip/pjnath/include
-  )
-  target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
+  if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
+    add_executable(pjnath_demo src/pjnath_demo.cc)
+    target_include_directories(
+      pjnath_demo
+      PRIVATE third_party/pjsip/pjlib/include
+              third_party/pjsip/pjlib-util/include
+              third_party/pjsip/pjnath/include
+    )
+    target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
+  endif ()
 endif ()
