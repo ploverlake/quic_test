@@ -4,9 +4,24 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 
 ## Prerequisites
 
-- CMake ≥ 3.18
-- Submodules initialized for LSQUIC (ls-qpack, lshpack):
-  - `git submodule update --init --recursive`
+- g++/clang++ (g++ ≥ 9 or clang++ ≥ 10, must support gnu++17/c++17)
+  - Debian/Ubuntu: `sudo apt install build-essential`
+  - macOS: `Xcode` (latest)
+- CMake (≥ 3.18)
+  - Debian/Ubuntu: `sudo apt install cmake`
+  - macOS: `brew install cmake`
+- Ninja
+  - Debian/Ubuntu: `sudo apt install ninja-build`
+  - macOS: `brew install ninja`
+- Go (Required for BoringSSL symbol prefixing)
+  - Debian/Ubuntu: `sudo apt install golang`
+  - macOS: `brew install go`
+- Perl (Required for BoringSSL)
+  - Debian/Ubuntu: `sudo apt install perl`
+  - macOS: Pre-installed or `brew install perl`
+- zlib
+  - Debian/Ubuntu: `sudo apt install zlib1g-dev`
+  - macOS: Pre-installed
 
 ## Layout
 
