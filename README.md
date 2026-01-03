@@ -58,23 +58,23 @@ $ cmake --build build -j 8
 #### Run non-TLS echo (ws)
 
 ```bash
-$ ./build/ws_echo_server --port 9002
-$ ./build/ws_echo_client --port 9002 --host localhost --message "hello"
-$ ./build/ws_echo_client --uri ws://127.0.0.1:9002 --message "hi"
+$ ./build/example/ws_echo_server -p 10086
+$ ./build/example/ws_echo_client -p 10086
+$ ./build/example/ws_echo_client -u ws://127.0.0.1:10086
 
-$ ./build/ws_echo_server --help
-$ ./build/ws_echo_client --help
+$ ./build/example/ws_echo_server --help
+$ ./build/example/ws_echo_client --help
 ```
 
 #### Run TLS echo (wss)
 
 ```bash
-$ ./build/wss_echo_server -c /path/to/cert.crt -k /path/to/privkey.key -p 9003
-$ ./build/wss_echo_client --port 9003 --host localhost --message "hello tls"
-$ ./build/wss_echo_client --uri wss://127.0.0.1:9003 --message "secure hello"
+$ ./build/example/wss_echo_server -c /path/to/cert.crt -k /path/to/privkey.key -p 10086
+$ ./build/example/wss_echo_client -p 10086 -m "hello tls"
+$ ./build/example/wss_echo_client -u wss://127.0.0.1:10086 -m "hello tls"
 
-$ ./build/wss_echo_server --help
-$ ./build/wss_echo_client --help
+$ ./build/example/wss_echo_server --help
+$ ./build/example/wss_echo_client --help
 ```
 
 ## LSQUIC Demos
@@ -84,7 +84,7 @@ Build enables LSQUIC demo binaries (require libevent):
 - Echo server (TLS):
 
 ```bash
-$ ./build/third_party/lsquic/bin/echo_server \
+$ ./build/example/third_party/lsquic/bin/echo_server \
   -s 127.0.0.1:10086 \
   -c localhost,/path/cert.crt,/path/privkey.key -L info
 ```
@@ -92,7 +92,7 @@ $ ./build/third_party/lsquic/bin/echo_server \
 - Echo client:
 
 ```bash
-$ ./build/third_party/lsquic/bin/echo_client \
+$ ./build/example/third_party/lsquic/bin/echo_client \
   -s 127.0.0.1:10086 -H localhost -L info
 ```
 
@@ -103,9 +103,9 @@ Type a line and press Enter to see echo.
 - Minimal standalone `pjnath` demo performs STUN binding and simulates two peers in one process to attempt local hairpin punching.
 - Usage:
 
-```bash
-$ ./build/pjnath_demo
-```
+  ```bash
+  $ ./build/example/pjnath_demo
+  ```
 
 - The demo creates two UDP transports bound to different local ports, gets their `mapped=` via STUN, then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
 
