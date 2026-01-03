@@ -12,7 +12,7 @@ CUSTOM_ANDROID_PLATFORM=android-31
 
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 
-if [ ! -d "${ANDROID_NDK_HOME:-}" ]; then
+if [[ ! -d "${ANDROID_NDK_HOME:-}" ]]; then
   echo "Error: ANDROID_NDK_HOME is not set."
   echo "Please set ANDROID_NDK_HOME to your Android NDK installation."
   exit 1
@@ -20,11 +20,11 @@ fi
 
 # Detect llvm-strip
 HOST_TAG="linux-x86_64"
-if [ "$(uname -s)" == "Darwin" ]; then
+if [[ "$(uname -s)" == "Darwin" ]]; then
   HOST_TAG="darwin-x86_64"
 fi
 STRIP_TOOL="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-strip"
-if [ ! -x "$STRIP_TOOL" ]; then
+if [[ ! -x "$STRIP_TOOL" ]]; then
   STRIP_TOOL=$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-strip -type f 2>/dev/null | head -n 1)
 fi
 
@@ -32,27 +32,47 @@ green_echo "Build Android Libs"
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
 green_echo "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
 green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
-if [ -x "$STRIP_TOOL" ]; then
+if [[ -x "$STRIP_TOOL" ]]; then
   green_echo "STRIP_TOOL: $STRIP_TOOL"
 fi
 
 rm -rf "$BUILD_ROOT_DIR"
 mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$BUILD_OUT_INC_ROOT"
 
+is_cmake_v4_or_greater=0
+cmake_version_output=$(cmake --version | head -n1)
+if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
+  cmake_major_version="${BASH_REMATCH[1]}"
+  if [[ "$cmake_major_version" -ge 4 ]]; then
+    is_cmake_v4_or_greater=1
+  fi
+fi
+
 build_arch() {
   local abi="$1"
   local build_dir="$BUILD_INTERMEDIATES_DIR/$abi"
 
+  local cmake_args=(
+    -G Ninja
+    -S "$PROJECT_ROOT_DIR"
+    -B "$build_dir"
+    -Wno-dev
+    -DBUILD_ANDROID_LIBS=ON
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI="$abi"
+    -DANDROID_PLATFORM="$CUSTOM_ANDROID_PLATFORM"
+    -DCMAKE_BUILD_TYPE=Release
+  )
+
+  if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
+    cmake_args+=(
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    )
+  fi
+
   echo ""
   green_echo "Configure $abi (API $CUSTOM_ANDROID_PLATFORM) ..."
-  cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$build_dir" \
-    -Wno-dev \
-    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-    -DBUILD_ANDROID_LIBS=ON \
-    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI="$abi" \
-    -DANDROID_PLATFORM="$CUSTOM_ANDROID_PLATFORM" \
-    -DCMAKE_BUILD_TYPE=Release
+  cmake "${cmake_args[@]}"
 
   echo ""
   green_echo "Build $abi ..."
@@ -88,7 +108,7 @@ build_arch() {
   cp "$build_dir/third_party/lsquic/src/liblsquic/liblsquic.a" "$out_lib_dir/"
 
   # Strip libs
-  if [ -x "$STRIP_TOOL" ]; then
+  if [[ -x "$STRIP_TOOL" ]]; then
     # Use -g (same as --strip-debug) to keep symbols needed for linking
     for lib in "$out_lib_dir"/*.a; do
       green_echo "Stripping $lib"
@@ -100,7 +120,7 @@ build_arch() {
   # Scheme A: Separate directories per ABI under include/libevent
   local libevent_abi_inc="$BUILD_OUT_INC_ROOT/libevent/$abi/event2"
   mkdir -p "$libevent_abi_inc"
-  if [ -f "$build_dir/third_party/libevent/include/event2/event-config.h" ]; then
+  if [[ -f "$build_dir/third_party/libevent/include/event2/event-config.h" ]]; then
     cp "$build_dir/third_party/libevent/include/event2/event-config.h" "$libevent_abi_inc/"
   fi
 }

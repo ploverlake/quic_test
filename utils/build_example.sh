@@ -22,30 +22,44 @@ green_echo "BUILD_DIR: $BUILD_DIR"
 
 cd "$PROJECT_ROOT_DIR"
 
-if [ "$clean" -eq 1 ]; then
+if [[ "$clean" -eq 1 ]]; then
   green_echo "Clean Build Dir ..."
   rm -rf "$BUILD_DIR"
 fi
-
 mkdir -p "$BUILD_DIR"
-CMAKE_ARGS=(
+
+is_cmake_v4_or_greater=0
+cmake_version_output=$(cmake --version | head -n1)
+if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
+  cmake_major_version="${BASH_REMATCH[1]}"
+  if [[ "$cmake_major_version" -ge 4 ]]; then
+    is_cmake_v4_or_greater=1
+  fi
+fi
+
+cmake_args=(
   -G Ninja
   -S "$PROJECT_ROOT_DIR"
   -B "$BUILD_DIR"
   -Wno-dev
-  -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   -DCMAKE_BUILD_TYPE=Debug
   -DCUSTOM_CONFIG_ROOT="$PROJECT_ROOT_DIR/config"
 )
 
-if [ "$no_prefix" -eq 0 ]; then
-  CMAKE_ARGS+=(
+if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
+  cmake_args+=(
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+  )
+fi
+
+if [[ "$no_prefix" -eq 0 ]]; then
+  cmake_args+=(
     -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST
     -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$PROG_DIR/boringssl_symbols.txt"
   )
 fi
 
-cmake "${CMAKE_ARGS[@]}"
+cmake "${cmake_args[@]}"
 echo ""
 
 cmake --build "$BUILD_DIR"

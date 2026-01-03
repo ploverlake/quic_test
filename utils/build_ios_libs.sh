@@ -21,20 +21,40 @@ cd "$PROJECT_ROOT_DIR"
 rm -rf "$BUILD_ROOT_DIR"
 mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$IPHONESIMULATOR_UNIVERSAL_DIR"
 
+is_cmake_v4_or_greater=0
+cmake_version_output=$(cmake --version | head -n1)
+if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
+  cmake_major_version="${BASH_REMATCH[1]}"
+  if [[ "$cmake_major_version" -ge 4 ]]; then
+    is_cmake_v4_or_greater=1
+  fi
+fi
+
 build_arch() {
   local name="$1"
   local sdk="$2"
   local arch="$3"
 
-  green_echo "Configure $name ..."
-  cmake -G Ninja -S "$PROJECT_ROOT_DIR" -B "$BUILD_INTERMEDIATES_DIR/$name" \
-    -Wno-dev \
-    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-    -DBUILD_IOS_LIBS=ON \
-    -DCMAKE_OSX_SYSROOT="$sdk" \
-    -DCMAKE_OSX_ARCHITECTURES="$arch" \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0" \
+  local cmake_args=(
+    -G Ninja
+    -S "$PROJECT_ROOT_DIR"
+    -B "$BUILD_INTERMEDIATES_DIR/$name"
+    -Wno-dev
+    -DBUILD_IOS_LIBS=ON
+    -DCMAKE_OSX_SYSROOT="$sdk"
+    -DCMAKE_OSX_ARCHITECTURES="$arch"
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
     -DCMAKE_BUILD_TYPE=Release
+  )
+
+  if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
+    cmake_args+=(
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    )
+  fi
+
+  green_echo "Configure $name ..."
+  cmake "${cmake_args[@]}"
   echo ""
 
   green_echo "Build $name ..."
@@ -74,7 +94,7 @@ create_xcframework() {
 
 strip_static_lib() {
   local lib="$1"
-  if [ -f "$lib" ]; then
+  if [[ -f "$lib" ]]; then
     green_echo "Strip $lib"
     xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
   fi
@@ -175,12 +195,12 @@ create_xcframework "$BUILD_OUT_DIR/libevent.xcframework" "$LIBEVENT_IPHONEOS" "$
 EVENT_CONFIG_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/include/event2/event-config.h"
 EVENT_CONFIG_IPHONESIMULATOR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/include/event2/event-config.h"
 
-if [ -f "$EVENT_CONFIG_IPHONEOS" ] &&
-  [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/" ]; then
+if [[ -f "$EVENT_CONFIG_IPHONEOS" ]] &&
+  [[ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/" ]]; then
   cp -f "$EVENT_CONFIG_IPHONEOS" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/"
 fi
-if [ -f "$EVENT_CONFIG_IPHONESIMULATOR" ] &&
-  [ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/" ]; then
+if [[ -f "$EVENT_CONFIG_IPHONESIMULATOR" ]] &&
+  [[ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/" ]]; then
   cp -f "$EVENT_CONFIG_IPHONESIMULATOR" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64_x86_64-simulator/Headers/event2/"
 fi
 
