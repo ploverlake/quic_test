@@ -35,6 +35,7 @@ set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -O0")
 set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
 
 set(BUILD_SHARED_LIBS
     OFF
@@ -101,34 +102,11 @@ set(EVENT__HAVE_PIPE2
     CACHE BOOL "Disable pipe2()" FORCE
 )
 
-set(PJNATH_WITH_UPNP
-    OFF
-    CACHE BOOL "Enable UPnP support" FORCE
-)
-set(PJLIB_WITH_SSL
-    ""
-    CACHE STRING "Disable pjlib SSL" FORCE
-)
-
-set(RYML_INSTALL
-    OFF
-    CACHE BOOL "Disable ryml install" FORCE
-)
-set(RYML_USE_ASSERT
-    OFF
-    CACHE BOOL "Disable ryml assertions" FORCE
-)
-
 # Use bundled BoringSSL, variables for lsquic
 set(LSQUIC_LIBSSL "BORINGSSL")
 set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
 set(BORINGSSL_LIB_ssl ssl)
 set(BORINGSSL_LIB_crypto crypto)
-
-# Canonical variables for examples
-set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
-set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
-set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
 
 set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
                       ${CMAKE_BINARY_DIR}/third_party/libevent/include
@@ -149,7 +127,6 @@ if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
 
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
   set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -g")
   set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -g0")
   set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")
@@ -168,17 +145,37 @@ else ()
       ON
       CACHE BOOL "Build example binaries of lsquic" FORCE
   )
+  set(PJNATH_WITH_UPNP
+      OFF
+      CACHE BOOL "Enable UPnP support" FORCE
+  )
+  set(PJLIB_WITH_SSL
+      ""
+      CACHE STRING "Disable pjlib SSL" FORCE
+  )
+
+  set(RYML_INSTALL
+      OFF
+      CACHE BOOL "Disable ryml install" FORCE
+  )
+  set(RYML_USE_ASSERT
+      OFF
+      CACHE BOOL "Disable ryml assertions" FORCE
+  )
+
+  # Canonical variables for examples
+  set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
+  set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
+  set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
 
   # Prefer -pthread flag for threads support (Standard for Linux/macOS)
   set(THREADS_PREFER_PTHREAD_FLAG ON)
 
   find_package(Threads REQUIRED)
 
-  # Add pjsip cmake module path
-  list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
-
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -fno-exceptions -fno-rtti")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")
+
   add_compile_definitions(
     ASIO_STANDALONE
     ASIO_NO_EXCEPTIONS
@@ -195,12 +192,17 @@ else ()
 
   if (CUSTOM_BORINGSSL_PREFIX AND CUSTOM_BORINGSSL_PREFIX_SYMBOLS)
     message(STATUS "Use custom boringssl prefix: ${CUSTOM_BORINGSSL_PREFIX}")
+    set(CUSTOM_BORINGSSL_PREFIX_ENABLED TRUE)
     set(BORINGSSL_PREFIX ${CUSTOM_BORINGSSL_PREFIX})
     set(BORINGSSL_PREFIX_SYMBOLS ${CUSTOM_BORINGSSL_PREFIX_SYMBOLS})
-    include_directories(
-      ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
-    )
     add_compile_definitions(BORINGSSL_PREFIX=${BORINGSSL_PREFIX})
+
+    # Do NOT include this directory globally because BoringSSL's internal
+    # build will add it for its own targets (crypto/ssl), and we want to
+    # avoid polluting the global include path unless necessary.
+    # include_directories(
+    #   ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
+    # )
   endif ()
 
   add_subdirectory(third_party/boringssl EXCLUDE_FROM_ALL)
@@ -210,7 +212,21 @@ else ()
   add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
 
+  if (CUSTOM_BORINGSSL_PREFIX_ENABLED)
+    add_dependencies(lsquic boringssl_prefix_symbols)
+    target_include_directories(
+      lsquic
+      PRIVATE ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
+    )
+    list(APPEND CURRENT_SSL_INCLUDES
+         ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
+    )
+  endif ()
+
   if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
+    # Add pjsip cmake module path
+    list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
+
     add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
     add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)
     add_subdirectory(third_party/pjsip/pjnath EXCLUDE_FROM_ALL)
@@ -219,8 +235,8 @@ else ()
   add_executable(juice_lsquic_test src/juice_lsquic_test.cc)
   target_include_directories(
     juice_lsquic_test
-    PRIVATE third_party/libjuice/include third_party/lsquic/include
-            ${CURRENT_SSL_INCLUDES} third_party/libuv/include
+    PRIVATE ${CURRENT_SSL_INCLUDES} third_party/libuv/include
+            third_party/libjuice/include third_party/lsquic/include
             third_party/cxxopts/include third_party/rapidyaml/src
   )
   target_link_libraries(
@@ -235,27 +251,11 @@ else ()
             Threads::Threads
   )
 
-  add_executable(ws_echo_server src/ws_echo_server.cc)
-  target_include_directories(
-    ws_echo_server
-    PRIVATE third_party/websocketpp third_party/asio/asio/include
-            third_party/cxxopts/include
-  )
-  target_link_libraries(ws_echo_server PRIVATE Threads::Threads)
-
-  add_executable(ws_echo_client src/ws_echo_client.cc)
-  target_include_directories(
-    ws_echo_client
-    PRIVATE third_party/websocketpp third_party/asio/asio/include
-            third_party/cxxopts/include
-  )
-  target_link_libraries(ws_echo_client PRIVATE Threads::Threads)
-
   add_executable(wss_echo_server src/wss_echo_server.cc)
   target_include_directories(
     wss_echo_server
-    PRIVATE third_party/websocketpp third_party/asio/asio/include
-            ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
+    PRIVATE ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
+            third_party/asio/asio/include third_party/websocketpp
   )
   target_link_libraries(
     wss_echo_server PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
@@ -265,13 +265,35 @@ else ()
   add_executable(wss_echo_client src/wss_echo_client.cc)
   target_include_directories(
     wss_echo_client
-    PRIVATE third_party/websocketpp third_party/asio/asio/include
-            ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
+    PRIVATE ${CURRENT_SSL_INCLUDES} third_party/cxxopts/include
+            third_party/asio/asio/include third_party/websocketpp
   )
   target_link_libraries(
     wss_echo_client PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
                             Threads::Threads
   )
+
+  if (CUSTOM_BORINGSSL_PREFIX_ENABLED)
+    add_dependencies(juice_lsquic_test boringssl_prefix_symbols)
+    add_dependencies(wss_echo_server boringssl_prefix_symbols)
+    add_dependencies(wss_echo_client boringssl_prefix_symbols)
+  endif ()
+
+  add_executable(ws_echo_server src/ws_echo_server.cc)
+  target_include_directories(
+    ws_echo_server
+    PRIVATE third_party/cxxopts/include third_party/asio/asio/include
+            third_party/websocketpp
+  )
+  target_link_libraries(ws_echo_server PRIVATE Threads::Threads)
+
+  add_executable(ws_echo_client src/ws_echo_client.cc)
+  target_include_directories(
+    ws_echo_client
+    PRIVATE third_party/cxxopts/include third_party/asio/asio/include
+            third_party/websocketpp
+  )
+  target_link_libraries(ws_echo_client PRIVATE Threads::Threads)
 
   if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
     add_executable(pjnath_demo src/pjnath_demo.cc)
