@@ -8,14 +8,32 @@ BUILD_INTERMEDIATES_DIR="$BUILD_ROOT_DIR/intermediates"
 BUILD_OUT_DIR="$BUILD_ROOT_DIR/output"
 BUILD_OUT_INC_ROOT="$BUILD_OUT_DIR/include"
 
-CUSTOM_ANDROID_PLATFORM=android-31
-
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
+yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
+red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
 
 if [[ ! -d "${ANDROID_NDK_HOME:-}" ]]; then
-  echo "Error: ANDROID_NDK_HOME is not set."
-  echo "Please set ANDROID_NDK_HOME to your Android NDK installation."
+  red_echo "Error: ANDROID_NDK_HOME is not set."
+  red_echo "Please set ANDROID_NDK_HOME to your Android NDK installation."
   exit 1
+fi
+
+# Default to android-31, can be overridden by the first argument
+MIN_ANDROID_API_LEVEL=31
+input_platform=${1:-android-${MIN_ANDROID_API_LEVEL}}
+
+# Validate format (android-XX) and minimum version
+if [[ "$input_platform" =~ ^android-([0-9]+)$ ]]; then
+  version="${BASH_REMATCH[1]}"
+  if [[ "$version" -lt "$MIN_ANDROID_API_LEVEL" ]]; then
+    yellow_echo "Warning: Android platform version '$version' is lower than ${MIN_ANDROID_API_LEVEL}. Defaulting to android-${MIN_ANDROID_API_LEVEL}."
+    CUSTOM_ANDROID_PLATFORM="android-${MIN_ANDROID_API_LEVEL}"
+  else
+    CUSTOM_ANDROID_PLATFORM="$input_platform"
+  fi
+else
+  yellow_echo "Warning: Invalid Android platform format '$input_platform'. Expected 'android-XX'. Defaulting to android-${MIN_ANDROID_API_LEVEL}."
+  CUSTOM_ANDROID_PLATFORM="android-${MIN_ANDROID_API_LEVEL}"
 fi
 
 # Detect llvm-strip
@@ -28,17 +46,7 @@ if [[ ! -x "$STRIP_TOOL" ]]; then
   STRIP_TOOL=$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-strip -type f 2>/dev/null | head -n 1)
 fi
 
-green_echo "Build Android Libs"
-green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
-green_echo "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
-green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
-if [[ -x "$STRIP_TOOL" ]]; then
-  green_echo "STRIP_TOOL: $STRIP_TOOL"
-fi
-
-rm -rf "$BUILD_ROOT_DIR"
-mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$BUILD_OUT_INC_ROOT"
-
+# Check if CMake version is 4.0 or greater
 is_cmake_v4_or_greater=0
 cmake_version_output=$(cmake --version | head -n1)
 if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
@@ -47,6 +55,18 @@ if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
     is_cmake_v4_or_greater=1
   fi
 fi
+
+green_echo "Build Android Libs ..."
+green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
+green_echo "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
+green_echo "ANDROID_PLATFORM: $CUSTOM_ANDROID_PLATFORM"
+green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
+if [[ -x "$STRIP_TOOL" ]]; then
+  green_echo "STRIP_TOOL: $STRIP_TOOL"
+fi
+
+rm -rf "$BUILD_ROOT_DIR"
+mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$BUILD_OUT_INC_ROOT"
 
 build_arch() {
   local abi="$1"

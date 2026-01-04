@@ -9,9 +9,67 @@ BUILD_OUT_DIR="$BUILD_ROOT_DIR/xcframework"
 IPHONESIMULATOR_UNIVERSAL_DIR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-universal"
 
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
+yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
+red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
 
-green_echo "Build iOS XCFramework"
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  red_echo "Error: iOS build is only supported on macOS."
+  exit 1
+fi
+
+# Validate format (xx.x or xx) and minimum version
+MIN_DEPLOYMENT_TARGET="11.0"
+
+# Parse MIN_DEPLOYMENT_TARGET into major/minor
+if [[ "$MIN_DEPLOYMENT_TARGET" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+  MIN_MAJOR="${BASH_REMATCH[1]}"
+  MIN_MINOR="${BASH_REMATCH[2]}"
+else
+  # Fallback logic if needed, though MIN_DEPLOYMENT_TARGET is hardcoded above
+  MIN_MAJOR=11
+  MIN_MINOR=0
+fi
+
+# Default to MIN_DEPLOYMENT_TARGET, can be overridden by the first argument
+input_target=${1:-$MIN_DEPLOYMENT_TARGET}
+
+if [[ "$input_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
+  input_major="${BASH_REMATCH[1]}"
+  input_minor="${BASH_REMATCH[3]}" # BASH_REMATCH[3] because of the nested group (\.([0-9]+))?
+
+  # Default minor to 0 if not provided
+  if [[ -z "$input_minor" ]]; then
+    check_minor=0
+  else
+    check_minor="$input_minor"
+  fi
+
+  # Version comparison logic
+  is_valid_version=1
+  if [[ "$input_major" -lt "$MIN_MAJOR" ]]; then
+    is_valid_version=0
+  elif [[ "$input_major" -eq "$MIN_MAJOR" ]] && [[ "$check_minor" -lt "$MIN_MINOR" ]]; then
+    is_valid_version=0
+  fi
+
+  if [[ "$is_valid_version" -eq 0 ]]; then
+    yellow_echo "Warning: Deployment target '$input_target' is lower than ${MIN_DEPLOYMENT_TARGET}. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+    CUSTOM_DEPLOYMENT_TARGET="$MIN_DEPLOYMENT_TARGET"
+  else
+    if [[ -z "$input_minor" ]]; then
+      CUSTOM_DEPLOYMENT_TARGET="${input_major}.0"
+    else
+      CUSTOM_DEPLOYMENT_TARGET="$input_target"
+    fi
+  fi
+else
+  yellow_echo "Warning: Invalid deployment target format '$input_target'. Expected 'xx.x' or 'xx'. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+  CUSTOM_DEPLOYMENT_TARGET="$MIN_DEPLOYMENT_TARGET"
+fi
+
+green_echo "Build iOS XCFramework ..."
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
+green_echo "DEPLOYMENT_TARGET: $CUSTOM_DEPLOYMENT_TARGET"
 green_echo "BUILD_ROOT_DIR: $BUILD_ROOT_DIR"
 green_echo "BUILD_INTERMEDIATES_DIR: $BUILD_INTERMEDIATES_DIR"
 green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
@@ -43,7 +101,7 @@ build_arch() {
     -DBUILD_IOS_LIBS=ON
     -DCMAKE_OSX_SYSROOT="$sdk"
     -DCMAKE_OSX_ARCHITECTURES="$arch"
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$CUSTOM_DEPLOYMENT_TARGET"
     -DCMAKE_BUILD_TYPE=Release
   )
 
