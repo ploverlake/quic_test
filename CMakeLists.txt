@@ -1,15 +1,17 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/utils.cmake)
+
 option(BUILD_IOS_LIBS "Build static libraries for iOS" OFF)
 option(BUILD_ANDROID_LIBS "Build static libraries for Android" OFF)
 
-if (BUILD_IOS_LIBS AND CMAKE_SYSTEM_NAME MATCHES "Linux")
-  message(FATAL_ERROR "BUILD_IOS_LIBS cannot be ON on Linux platform")
-endif ()
-
 if (BUILD_IOS_LIBS AND BUILD_ANDROID_LIBS)
   message(FATAL_ERROR "BUILD_IOS_LIBS and BUILD_ANDROID_LIBS cannot be both ON")
+endif ()
+
+if (BUILD_IOS_LIBS AND NOT APPLE)
+  message(FATAL_ERROR "BUILD_IOS_LIBS cannot be ON on non-Darwin platform")
 endif ()
 
 set(CMAKE_C_STANDARD 11)
@@ -36,8 +38,10 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os -g0")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
 
-# Prefer -pthread flag for threads support (Standard for Linux/macOS)
-set(THREADS_PREFER_PTHREAD_FLAG ON)
+# Prefer -pthread flag for threads support (Standard for Unix-like systems)
+if (UNIX)
+  set(THREADS_PREFER_PTHREAD_FLAG ON)
+endif ()
 
 set(BUILD_SHARED_LIBS
     OFF
@@ -60,8 +64,8 @@ set(LSQUIC_TESTS
     CACHE BOOL "Disable lsquic unit tests" FORCE
 )
 set(LSQUIC_BIN
-    ON
-    CACHE BOOL "Build example binaries of lsquic" FORCE
+    OFF
+    CACHE BOOL "Do not build example binaries of lsquic" FORCE
 )
 set(LIBUV_BUILD_SHARED
     OFF
@@ -131,11 +135,6 @@ set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
 set(BORINGSSL_LIB_ssl ssl)
 set(BORINGSSL_LIB_crypto crypto)
 
-# Canonical variables for examples
-set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
-set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
-set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
-
 set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
                       ${CMAKE_BINARY_DIR}/third_party/libevent/include
 )
@@ -149,12 +148,12 @@ if (BUILD_ANDROID_LIBS)
   set(Threads_FOUND TRUE) # cmake-lint: disable=C0103
 endif ()
 
-if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
+if (NOT BUILD_IOS_LIBS AND NOT BUILD_ANDROID_LIBS)
   set(LSQUIC_BIN
-      OFF
-      CACHE BOOL "Do not build example binaries of lsquic" FORCE
+      ON
+      CACHE BOOL "Build example binaries of lsquic" FORCE
   )
-else ()
+
   add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
 
   if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
@@ -169,6 +168,11 @@ endif ()
 
 # To optimize binary size of BoringSSL
 # add_compile_definitions(OPENSSL_SMALL=1)
+
+# Canonical variables for examples
+set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
+set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
+set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
 
 if (CUSTOM_BORINGSSL_PREFIX AND CUSTOM_BORINGSSL_PREFIX_SYMBOLS)
   message(STATUS "Use custom boringssl prefix: ${CUSTOM_BORINGSSL_PREFIX}")
@@ -192,10 +196,13 @@ add_subdirectory(third_party/libjuice EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
 
 if (CUSTOM_BORINGSSL_PREFIX_ENABLED)
-  add_dependencies(lsquic boringssl_prefix_symbols)
-  target_include_directories(
-    lsquic
-    PRIVATE ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
+  get_all_targets_recursive(LSQUIC_TARGETS third_party/lsquic)
+  add_dependencies_to_targets(
+    TARGETS ${LSQUIC_TARGETS} DEPENDS boringssl_prefix_symbols
+  )
+  add_include_directories_to_targets(
+    TARGETS ${LSQUIC_TARGETS} INCLUDES
+    ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
   )
   list(APPEND CURRENT_SSL_INCLUDES
        ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include

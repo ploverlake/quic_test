@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+
 PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
 PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
 BUILD_DIR="$PROJECT_ROOT_DIR/build/example"
@@ -59,9 +60,17 @@ if [[ "$no_prefix" -eq 0 ]]; then
   )
 fi
 
+echo ""
 cmake "${cmake_args[@]}"
 echo ""
 
-cmake --build "$BUILD_DIR"
+targets=(
+  all
+  echo_server
+  echo_client
+  http_server
+  http_client
+)
+cmake --build "$BUILD_DIR" --target "${targets[@]}"
 
 green_echo "Done. Artifacts in $BUILD_DIR"
