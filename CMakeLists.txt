@@ -1,9 +1,8 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
-# Build iOS static third_party libs only
-option(BUILD_IOS_LIBS "Build iOS static third_party libs only" OFF)
-option(BUILD_ANDROID_LIBS "Build Android libs" OFF)
+option(BUILD_IOS_LIBS "Build static libraries for iOS" OFF)
+option(BUILD_ANDROID_LIBS "Build static libraries for Android" OFF)
 
 if (BUILD_IOS_LIBS AND CMAKE_SYSTEM_NAME MATCHES "Linux")
   message(FATAL_ERROR "BUILD_IOS_LIBS cannot be ON on Linux platform")
@@ -66,7 +65,7 @@ set(LSQUIC_BIN
 )
 set(LIBUV_BUILD_SHARED
     OFF
-    CACHE BOOL "Build libuv shared library" FORCE
+    CACHE BOOL "Build libuv static library" FORCE
 )
 set(EVENT__FORCE_KQUEUE_CHECK
     ON
@@ -90,7 +89,7 @@ set(EVENT__DISABLE_REGRESS
 )
 set(EVENT__LIBRARY_TYPE
     STATIC
-    CACHE STRING "Build libevent static only" FORCE
+    CACHE STRING "Build libevent static library" FORCE
 )
 set(EVENT__DISABLE_OPENSSL
     ON
@@ -111,7 +110,7 @@ set(EVENT__HAVE_PIPE2
 
 set(PJNATH_WITH_UPNP
     OFF
-    CACHE BOOL "Enable UPnP support" FORCE
+    CACHE BOOL "Disable UPnP support of pjnath" FORCE
 )
 set(PJLIB_WITH_SSL
     ""
@@ -153,7 +152,7 @@ endif ()
 if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
   set(LSQUIC_BIN
       OFF
-      CACHE BOOL "Build example binaries of lsquic" FORCE
+      CACHE BOOL "Do not build example binaries of lsquic" FORCE
   )
 else ()
   add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
