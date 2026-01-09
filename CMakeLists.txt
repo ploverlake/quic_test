@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/utils.cmake)
+get_filename_component(PROJECT_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
+string(REGEX REPLACE "/+$" "" PROJECT_ROOT_DIR "${PROJECT_ROOT_DIR}")
 
 option(BUILD_IOS_LIBS "Build static libraries for iOS" OFF)
 option(BUILD_ANDROID_LIBS "Build static libraries for Android" OFF)
@@ -32,11 +34,24 @@ set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -O0 -g")
-set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os -g0")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os -g0")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti")
+set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -O0")
+set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -Os")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Os")
+
+add_compile_options(-g)
+add_compile_options(
+  $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+  $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
+)
+
+if (BUILD_IOS_LIBS OR BUILD_ANDROID_LIBS)
+  # Remap absolute paths to relative paths for debug symbols
+  # to protect privacy and support cross-machine debugging
+  add_compile_options(
+    "-fdebug-compilation-dir=." "-fdebug-prefix-map=${PROJECT_ROOT_DIR}/="
+  )
+endif ()
 
 # Prefer -pthread flag for threads support (Standard for Unix-like systems)
 if (UNIX)
@@ -131,11 +146,11 @@ set(RYML_USE_ASSERT
 
 # Use bundled BoringSSL, variables for lsquic
 set(LSQUIC_LIBSSL "BORINGSSL")
-set(BORINGSSL_INCLUDE ${CMAKE_SOURCE_DIR}/third_party/boringssl/include)
+set(BORINGSSL_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/boringssl/include)
 set(BORINGSSL_LIB_ssl ssl)
 set(BORINGSSL_LIB_crypto crypto)
 
-set(EVENT_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/third_party/libevent/include
+set(EVENT_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libevent/include
                       ${CMAKE_BINARY_DIR}/third_party/libevent/include
 )
 set(EVENT_LIB event)
@@ -158,7 +173,9 @@ if (NOT BUILD_IOS_LIBS AND NOT BUILD_ANDROID_LIBS)
 
   if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
     # Add pjsip cmake module path
-    list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/third_party/pjsip/cmake")
+    list(APPEND CMAKE_MODULE_PATH
+         "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pjsip/cmake"
+    )
 
     add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
     add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)

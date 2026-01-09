@@ -128,13 +128,13 @@ build_arch() {
   cp "$build_dir/third_party/lsquic/src/liblsquic/liblsquic.a" "$out_lib_dir/"
 
   # Strip libs
-  if [[ -x "$STRIP_TOOL" ]]; then
-    # Use -g (same as --strip-debug) to keep symbols needed for linking
-    for lib in "$out_lib_dir"/*.a; do
-      green_echo "Stripping $lib"
-      "$STRIP_TOOL" -g "$lib"
-    done
-  fi
+  # if [[ -x "$STRIP_TOOL" ]]; then
+  #   # Use -g (same as --strip-debug) to keep symbols needed for linking
+  #   for lib in "$out_lib_dir"/*.a; do
+  #     green_echo "Stripping $lib"
+  #     "$STRIP_TOOL" -g "$lib"
+  #   done
+  # fi
 
   # Copy Libevent generated headers (event-config.h) which are arch-specific
   # Scheme A: Separate directories per ABI under include/libevent

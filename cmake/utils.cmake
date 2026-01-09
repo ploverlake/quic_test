@@ -2,22 +2,23 @@
 function (get_all_targets_recursive targets dir)
   # Ensure we work with absolute paths for robustness,
   # even if relative path is passed
-  get_filename_component(abs_dir ${dir} ABSOLUTE)
+  get_filename_component(abs_dir "${dir}" ABSOLUTE)
 
   get_property(
     subdirs
-    DIRECTORY ${abs_dir}
+    DIRECTORY "${abs_dir}"
     PROPERTY SUBDIRECTORIES
   )
 
   foreach (subdir ${subdirs})
-    get_all_targets_recursive(t ${subdir})
-    list(APPEND ${targets} ${t})
+    unset(_sub_targets)
+    get_all_targets_recursive(_sub_targets "${subdir}")
+    list(APPEND ${targets} ${_sub_targets})
   endforeach ()
 
   get_property(
     current_targets
-    DIRECTORY ${abs_dir}
+    DIRECTORY "${abs_dir}"
     PROPERTY BUILDSYSTEM_TARGETS
   )
   list(APPEND ${targets} ${current_targets})

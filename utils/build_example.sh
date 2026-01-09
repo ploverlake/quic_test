@@ -9,10 +9,12 @@ green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 
 clean=0
 no_prefix=0
-while getopts ":cn" opt; do
+build_type="Debug"
+while getopts ":cnr" opt; do
   case "$opt" in
     c) clean=1 ;;
     n) no_prefix=1 ;;
+    r) build_type="Release" ;;
     *) ;;
   esac
 done
@@ -43,7 +45,7 @@ cmake_args=(
   -S "$PROJECT_ROOT_DIR"
   -B "$BUILD_DIR"
   -Wno-dev
-  -DCMAKE_BUILD_TYPE=Debug
+  -DCMAKE_BUILD_TYPE="$build_type"
   -DCUSTOM_CONFIG_ROOT="$PROJECT_ROOT_DIR/config"
 )
 

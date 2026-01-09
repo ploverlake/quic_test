@@ -1,8 +1,5 @@
 find_package(Threads REQUIRED)
 
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")
-
 add_compile_definitions(
   ASIO_STANDALONE
   ASIO_NO_EXCEPTIONS
@@ -21,11 +18,11 @@ add_executable(juice_lsquic_test juice_lsquic_test.cc)
 target_include_directories(
   juice_lsquic_test
   PRIVATE ${CURRENT_SSL_INCLUDES}
-          ${CMAKE_SOURCE_DIR}/third_party/libuv/include
-          ${CMAKE_SOURCE_DIR}/third_party/libjuice/include
-          ${CMAKE_SOURCE_DIR}/third_party/lsquic/include
-          ${CMAKE_SOURCE_DIR}/third_party/cxxopts/include
-          ${CMAKE_SOURCE_DIR}/third_party/rapidyaml/src
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libuv/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libjuice/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lsquic/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/rapidyaml/src
 )
 target_link_libraries(
   juice_lsquic_test
@@ -43,9 +40,9 @@ add_executable(wss_echo_server wss_echo_server.cc)
 target_include_directories(
   wss_echo_server
   PRIVATE ${CURRENT_SSL_INCLUDES}
-          ${CMAKE_SOURCE_DIR}/third_party/cxxopts/include
-          ${CMAKE_SOURCE_DIR}/third_party/asio/asio/include
-          ${CMAKE_SOURCE_DIR}/third_party/websocketpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/asio/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/websocketpp
 )
 target_link_libraries(
   wss_echo_server PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
@@ -56,9 +53,9 @@ add_executable(wss_echo_client wss_echo_client.cc)
 target_include_directories(
   wss_echo_client
   PRIVATE ${CURRENT_SSL_INCLUDES}
-          ${CMAKE_SOURCE_DIR}/third_party/cxxopts/include
-          ${CMAKE_SOURCE_DIR}/third_party/asio/asio/include
-          ${CMAKE_SOURCE_DIR}/third_party/websocketpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/asio/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/websocketpp
 )
 target_link_libraries(
   wss_echo_client PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto}
@@ -74,18 +71,18 @@ endif ()
 add_executable(ws_echo_server ws_echo_server.cc)
 target_include_directories(
   ws_echo_server
-  PRIVATE ${CMAKE_SOURCE_DIR}/third_party/cxxopts/include
-          ${CMAKE_SOURCE_DIR}/third_party/asio/asio/include
-          ${CMAKE_SOURCE_DIR}/third_party/websocketpp
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/asio/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/websocketpp
 )
 target_link_libraries(ws_echo_server PRIVATE Threads::Threads)
 
 add_executable(ws_echo_client ws_echo_client.cc)
 target_include_directories(
   ws_echo_client
-  PRIVATE ${CMAKE_SOURCE_DIR}/third_party/cxxopts/include
-          ${CMAKE_SOURCE_DIR}/third_party/asio/asio/include
-          ${CMAKE_SOURCE_DIR}/third_party/websocketpp
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/asio/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/websocketpp
 )
 target_link_libraries(ws_echo_client PRIVATE Threads::Threads)
 
@@ -93,9 +90,9 @@ if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
   add_executable(pjnath_demo pjnath_demo.cc)
   target_include_directories(
     pjnath_demo
-    PRIVATE ${CMAKE_SOURCE_DIR}/third_party/pjsip/pjlib/include
-            ${CMAKE_SOURCE_DIR}/third_party/pjsip/pjlib-util/include
-            ${CMAKE_SOURCE_DIR}/third_party/pjsip/pjnath/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjlib/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjlib-util/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjnath/include
   )
   target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
 endif ()
