@@ -28,12 +28,12 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 ### Dependencies
 
 - `third_party/asio/` Asio (header-only) for WebSocketpp — asio-1-32-0
-- `third_party/boringssl/` TLS for LSQUIC IETF mode — 0.20251124.0
+- `third_party/boringssl/` TLS for LSQUIC IETF mode — 0.20251110.0
 - `third_party/cxxopts/` cxxopts (header-only) — v3.3.1
 - `third_party/libevent/` event loop for LSQUIC demos — release-2.1.12-stable
 - `third_party/libjuice/` ICE library (UDP hole punching) — v1.7.0
 - `third_party/libuv/` cross‑platform event loop — v1.51.0
-- `third_party/lsquic/` QUIC library + demo apps — v4.4.2
+- `third_party/lsquic/` QUIC library + demo apps — v4.3.2
 - `third_party/pjsip/` only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
 - `third_party/websocketpp/` WebSocket library (header-only) — develop(b9aeec6)
 - `third_party/rapidyaml/` YAML library — v0.10.0
