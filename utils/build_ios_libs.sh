@@ -182,6 +182,41 @@ create_xcframework_smart() {
 
   if [[ $count -gt 0 ]]; then
     xcodebuild "${args[@]}"
+
+    # Inject Git info into Info.plist if available
+    if [[ -d "$out" && -f "$out/Info.plist" ]]; then
+      # Infer source directory from headers path (assuming headers are inside source dir)
+      # e.g. .../third_party/boringssl/include -> .../third_party/boringssl
+      # If headers path ends with include, go up one level.
+      local src_dir=""
+      if [[ "$headers" == */include ]]; then
+        src_dir="$(dirname "$headers")"
+      else
+        src_dir="$headers"
+      fi
+
+      if [[ -d "$src_dir" ]]; then
+        local commit=""
+        local tag=""
+
+        # Check if it's a git repo
+        if git -C "$src_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          commit=$(git -C "$src_dir" rev-parse HEAD 2>/dev/null || true)
+          tag=$(git -C "$src_dir" describe --tags --exact-match 2>/dev/null || true)
+        fi
+
+        if [[ -n "$commit" ]]; then
+          green_echo "  Adding GitCommit: $commit"
+          /usr/libexec/PlistBuddy -c "Add :GitCommit string '$commit'" "$out/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Set :GitCommit '$commit'" "$out/Info.plist" >/dev/null 2>&1 || true
+        fi
+        if [[ -n "$tag" ]]; then
+          green_echo "  Adding GitTag: $tag"
+          /usr/libexec/PlistBuddy -c "Add :GitTag string '$tag'" "$out/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Set :GitTag '$tag'" "$out/Info.plist" >/dev/null 2>&1 || true
+        fi
+      fi
+    fi
   else
     yellow_echo "Skipping $out (no input libraries)"
   fi
