@@ -1,0 +1,4 @@
+[flake8]
+ignore = E502, W503, W504
+max-line-length = 80
+indent-size = 2

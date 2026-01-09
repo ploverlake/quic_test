@@ -1,5 +1,5 @@
 # -*- coding:utf-8 -*-
-# pylint: disable=undefined-variable
+# pylint: disable=undefined-variable, invalid-name
 
 # -----------------------------
 # Options affecting formatting.
@@ -22,6 +22,6 @@ with section("format"):  # noqa: F821
   # parenthesis on its own line.
   dangle_parens = True
 
-with section("markup"):
+with section("markup"):  # noqa: F821
   # If true, then the markup parser will be enabled.
   enable_markup = False
