@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(quic_test C CXX)
 
+# Fix CMake warning for third-party libraries (e.g. libevent)
+set(CMAKE_POLICY_DEFAULT_CMP0063 NEW)
+
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/utils.cmake)
 get_filename_component(PROJECT_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
 string(REGEX REPLACE "/+$" "" PROJECT_ROOT_DIR "${PROJECT_ROOT_DIR}")

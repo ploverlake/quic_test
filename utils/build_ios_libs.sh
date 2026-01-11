@@ -3,15 +3,21 @@ set -euo pipefail
 
 PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
 PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
-BUILD_ROOT_DIR="$PROJECT_ROOT_DIR/build/ios"
-BUILD_INTERMEDIATES_DIR="$BUILD_ROOT_DIR/intermediates"
-BUILD_OUT_DIR="$BUILD_ROOT_DIR/xcframework"
-IPHONESIMULATOR_UNIVERSAL_DIR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-universal"
 
-# Set these to false (or comment them out) to skip specific architectures
-ENABLE_IPHONEOS_ARM64=true
-ENABLE_SIMULATOR_ARM64=true
-ENABLE_SIMULATOR_X86_64=true
+BUILD_ROOT="$PROJECT_ROOT_DIR/build/ios"
+BUILD_OUT="$BUILD_ROOT/xcframework"
+BUILD_INTERMEDIATES="$BUILD_ROOT/intermediates"
+BUILD_SIMULATOR_UNIVERSAL="$BUILD_INTERMEDIATES/iphonesimulator-universal"
+
+# Default to 11.0, can be overridden by the first argument
+MIN_DEPLOYMENT_TARGET="11.0"
+
+# List of targets to build
+BUILD_TARGETS=(
+  "iphoneos-arm64"
+  "iphonesimulator-arm64"
+  "iphonesimulator-x86_64"
+)
 
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
@@ -22,24 +28,21 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 
-# Validate format (xx.x or xx) and minimum version
-MIN_DEPLOYMENT_TARGET="11.0"
-
 # Parse MIN_DEPLOYMENT_TARGET into major/minor
 if [[ "$MIN_DEPLOYMENT_TARGET" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
-  MIN_MAJOR="${BASH_REMATCH[1]}"
-  MIN_MINOR="${BASH_REMATCH[2]}"
+  MIN_DEPLOYMENT_TARGET_MAJOR="${BASH_REMATCH[1]}"
+  MIN_DEPLOYMENT_TARGET_MINOR="${BASH_REMATCH[2]}"
 else
   # Fallback logic if needed, though MIN_DEPLOYMENT_TARGET is hardcoded above
-  MIN_MAJOR=11
-  MIN_MINOR=0
+  MIN_DEPLOYMENT_TARGET_MAJOR=11
+  MIN_DEPLOYMENT_TARGET_MINOR=0
 fi
 
-# Default to MIN_DEPLOYMENT_TARGET, can be overridden by the first argument
+# Validate format (xx.x or xx) and minimum version
 input_target=${1:-$MIN_DEPLOYMENT_TARGET}
 if [[ "$input_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
   input_major="${BASH_REMATCH[1]}"
-  input_minor="${BASH_REMATCH[3]}" # BASH_REMATCH[3] because of the nested group (\.([0-9]+))?
+  input_minor="${BASH_REMATCH[3]}" # Because of the nested group (\.([0-9]+))?
 
   # Default minor to 0 if not provided
   if [[ -z "$input_minor" ]]; then
@@ -50,14 +53,17 @@ if [[ "$input_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
 
   # Version comparison logic
   is_valid_version=1
-  if [[ "$input_major" -lt "$MIN_MAJOR" ]]; then
+  if [[ "$input_major" -lt "$MIN_DEPLOYMENT_TARGET_MAJOR" ]]; then
     is_valid_version=0
-  elif [[ "$input_major" -eq "$MIN_MAJOR" ]] && [[ "$check_minor" -lt "$MIN_MINOR" ]]; then
+  elif [[ "$input_major" -eq "$MIN_DEPLOYMENT_TARGET_MAJOR" ]] &&
+    [[ "$check_minor" -lt "$MIN_DEPLOYMENT_TARGET_MINOR" ]]; then
     is_valid_version=0
   fi
 
   if [[ "$is_valid_version" -eq 0 ]]; then
-    yellow_echo "Warning: Deployment target '$input_target' is lower than ${MIN_DEPLOYMENT_TARGET}. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+    msg="Warning: Deployment target '$input_target' is lower than"
+    msg="$msg ${MIN_DEPLOYMENT_TARGET}. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+    yellow_echo "$msg"
     CUSTOM_DEPLOYMENT_TARGET="$MIN_DEPLOYMENT_TARGET"
   else
     if [[ -z "$input_minor" ]]; then
@@ -67,7 +73,10 @@ if [[ "$input_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
     fi
   fi
 else
-  yellow_echo "Warning: Invalid deployment target format '$input_target'. Expected 'xx.x' or 'xx'. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+  msg="Warning: Invalid deployment target format '$input_target'."
+  msg="$msg Expected 'xx.x' or 'xx'."
+  msg="$msg Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+  yellow_echo "$msg"
   CUSTOM_DEPLOYMENT_TARGET="$MIN_DEPLOYMENT_TARGET"
 fi
 
@@ -84,51 +93,11 @@ fi
 green_echo "Build iOS XCFramework ..."
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
 green_echo "DEPLOYMENT_TARGET: $CUSTOM_DEPLOYMENT_TARGET"
-green_echo "BUILD_OUT_DIR: $BUILD_OUT_DIR"
-echo ""
+green_echo "BUILD_OUT: $BUILD_OUT"
 
 cd "$PROJECT_ROOT_DIR"
-rm -rf "$BUILD_ROOT_DIR"
-mkdir -p "$BUILD_INTERMEDIATES_DIR" "$BUILD_OUT_DIR" "$IPHONESIMULATOR_UNIVERSAL_DIR"
-
-build_arch() {
-  local name="$1"
-  local sdk="$2"
-  local arch="$3"
-
-  local cmake_args=(
-    -G Ninja
-    -S "$PROJECT_ROOT_DIR"
-    -B "$BUILD_INTERMEDIATES_DIR/$name"
-    -Wno-dev
-    -DBUILD_IOS_LIBS=ON
-    -DCMAKE_OSX_SYSROOT="$sdk"
-    -DCMAKE_OSX_ARCHITECTURES="$arch"
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$CUSTOM_DEPLOYMENT_TARGET"
-    -DCMAKE_BUILD_TYPE=Release
-  )
-
-  if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
-    cmake_args+=(
-      -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-    )
-  fi
-
-  green_echo "Configure $name ..."
-  cmake "${cmake_args[@]}"
-  echo ""
-
-  green_echo "Build $name ..."
-  local targets=(
-    ssl crypto
-    event_core_static event_extra_static event_pthreads_static
-    uv_a
-    juice
-    lsquic
-  )
-  cmake --build "$BUILD_INTERMEDIATES_DIR/$name" --target "${targets[@]}"
-  echo ""
-}
+rm -rf "$BUILD_ROOT"
+mkdir -p "$BUILD_OUT" "$BUILD_SIMULATOR_UNIVERSAL"
 
 merge_static_libs() {
   local out="$1"
@@ -146,7 +115,63 @@ merge_static_libs() {
   fi
 }
 
-make_universal_smart() {
+build_target() {
+  local name="$1"
+  local sdk="${name%-*}"
+  local arch="${name##*-}"
+  local build_dir="$BUILD_INTERMEDIATES/$name"
+
+  local cmake_args=(
+    -G Ninja
+    -S "$PROJECT_ROOT_DIR"
+    -B "$build_dir"
+    -DBUILD_IOS_LIBS=ON
+    -DCMAKE_OSX_SYSROOT="$sdk"
+    -DCMAKE_OSX_ARCHITECTURES="$arch"
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$CUSTOM_DEPLOYMENT_TARGET"
+    -DCMAKE_BUILD_TYPE=Release
+  )
+
+  if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
+    cmake_args+=(
+      -Wno-dev
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    )
+  fi
+
+  echo ""
+  green_echo "Build $name (Deployment Target '$CUSTOM_DEPLOYMENT_TARGET') ..."
+  cmake "${cmake_args[@]}"
+
+  echo ""
+  local targets=(
+    crypto ssl
+    event_core_static event_extra_static event_pthreads_static
+    uv_a
+    juice
+    lsquic
+  )
+  cmake --build "$build_dir" --target "${targets[@]}"
+
+  # Path aliases for readability
+  local bssl_dir="$build_dir/third_party/boringssl"
+  local event_dir="$build_dir/third_party/libevent"
+
+  # Merge BoringSSL (libboringssl.a)
+  # Note: BoringSSL builds libcrypto.a and libssl.a separately
+  merge_static_libs "$bssl_dir/libboringssl.a" \
+    "$bssl_dir/libcrypto.a" \
+    "$bssl_dir/libssl.a"
+
+  # Merge Libevent (libevent.a)
+  # Note: Libevent builds core, extra, pthreads separately in this config
+  merge_static_libs "$event_dir/libevent.a" \
+    "$event_dir/lib/libevent_core.a" \
+    "$event_dir/lib/libevent_extra.a" \
+    "$event_dir/lib/libevent_pthreads.a"
+}
+
+make_universal_libs() {
   local out="$1"
   shift
 
@@ -164,7 +189,7 @@ make_universal_smart() {
   fi
 }
 
-create_xcframework_smart() {
+create_xcframework() {
   local out="$1"
   local headers="$2"
   shift 2
@@ -184,38 +209,38 @@ create_xcframework_smart() {
     xcodebuild "${args[@]}"
 
     # Inject Git info into Info.plist if available
-    if [[ -d "$out" && -f "$out/Info.plist" ]]; then
-      # Infer source directory from headers path (assuming headers are inside source dir)
-      # e.g. .../third_party/boringssl/include -> .../third_party/boringssl
-      # If headers path ends with include, go up one level.
-      local src_dir=""
-      if [[ "$headers" == */include ]]; then
-        src_dir="$(dirname "$headers")"
-      else
-        src_dir="$headers"
-      fi
+    # Infer source directory from headers path
+    # e.g. .../third_party/boringssl/include -> .../third_party/boringssl
+    # If headers path ends with include, go up one level.
+    local src_dir=""
+    if [[ "$headers" == */include ]]; then
+      src_dir="$(dirname "$headers")"
+    fi
 
-      if [[ -d "$src_dir" ]]; then
-        local commit=""
-        local tag=""
+    if [[ ! -f "$out/Info.plist" ]] || [[ ! -d "$src_dir" ]]; then
+      return 0
+    fi
 
-        # Check if it's a git repo
-        if git -C "$src_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-          commit=$(git -C "$src_dir" rev-parse HEAD 2>/dev/null || true)
-          tag=$(git -C "$src_dir" describe --tags --exact-match 2>/dev/null || true)
-        fi
+    local commit=""
+    local tag=""
+    if git -C "$src_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      commit=$(git -C "$src_dir" rev-parse HEAD 2>/dev/null || true)
+      tag=$(git -C "$src_dir" describe --tags --exact-match 2>/dev/null || true)
+    fi
 
-        if [[ -n "$commit" ]]; then
-          green_echo "  Adding GitCommit: $commit"
-          /usr/libexec/PlistBuddy -c "Add :GitCommit string '$commit'" "$out/Info.plist" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Set :GitCommit '$commit'" "$out/Info.plist" >/dev/null 2>&1 || true
-        fi
-        if [[ -n "$tag" ]]; then
-          green_echo "  Adding GitTag: $tag"
-          /usr/libexec/PlistBuddy -c "Add :GitTag string '$tag'" "$out/Info.plist" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Set :GitTag '$tag'" "$out/Info.plist" >/dev/null 2>&1 || true
-        fi
-      fi
+    if [[ -n "$commit" ]]; then
+      green_echo "  Adding GitCommit: $commit"
+      /usr/libexec/PlistBuddy -c "Add :GitCommit string '$commit'" \
+        "$out/Info.plist" 2>/dev/null || true
+      /usr/libexec/PlistBuddy -c "Set :GitCommit '$commit'" \
+        "$out/Info.plist" >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$tag" ]]; then
+      green_echo "  Adding GitTag: $tag"
+      /usr/libexec/PlistBuddy -c "Add :GitTag string '$tag'" \
+        "$out/Info.plist" 2>/dev/null || true
+      /usr/libexec/PlistBuddy -c "Set :GitTag '$tag'" \
+        "$out/Info.plist" >/dev/null 2>&1 || true
     fi
   else
     yellow_echo "Skipping $out (no input libraries)"
@@ -230,146 +255,146 @@ strip_static_lib() {
   fi
 }
 
-# BoringSSL
-LIBSSL_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/boringssl/libssl.a"
-LIBSSL_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/boringssl/libssl.a"
-LIBSSL_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/boringssl/libssl.a"
+# Define base paths for intermediates
+IPHONEOS_ARM64_DIR="$BUILD_INTERMEDIATES/iphoneos-arm64"
+SIMULATOR_ARM64_DIR="$BUILD_INTERMEDIATES/iphonesimulator-arm64"
+SIMULATOR_X86_64_DIR="$BUILD_INTERMEDIATES/iphonesimulator-x86_64"
 
-LIBCRYPTO_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/boringssl/libcrypto.a"
-LIBCRYPTO_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/boringssl/libcrypto.a"
-LIBCRYPTO_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/boringssl/libcrypto.a"
+# boringssl paths
+BORINGSSL_REL="third_party/boringssl"
+BORINGSSL_IPHONEOS="$IPHONEOS_ARM64_DIR/$BORINGSSL_REL/libboringssl.a"
+BORINGSSL_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$BORINGSSL_REL/libboringssl.a"
+BORINGSSL_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$BORINGSSL_REL/libboringssl.a"
 
-LIBBORINGSSL_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/boringssl/libboringssl.a"
-LIBBORINGSSL_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/boringssl/libboringssl.a"
-LIBBORINGSSL_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/boringssl/libboringssl.a"
+# libjuice paths
+LIBJUICE_REL="third_party/libjuice"
+LIBJUICE_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBJUICE_REL/libjuice.a"
+LIBJUICE_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBJUICE_REL/libjuice.a"
+LIBJUICE_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBJUICE_REL/libjuice.a"
 
-# libjuice
-LIBJUICE_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libjuice/libjuice.a"
-LIBJUICE_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libjuice/libjuice.a"
-LIBJUICE_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libjuice/libjuice.a"
+# liblsquic paths
+LSQUIC_REL="third_party/lsquic/src/liblsquic"
+LIBLSQUIC_IPHONEOS="$IPHONEOS_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
+LIBLSQUIC_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
+LIBLSQUIC_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LSQUIC_REL/liblsquic.a"
 
-# liblsquic
-LIBLSQUIC_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/lsquic/src/liblsquic/liblsquic.a"
-LIBLSQUIC_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/lsquic/src/liblsquic/liblsquic.a"
-LIBLSQUIC_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/lsquic/src/liblsquic/liblsquic.a"
+# libuv paths
+LIBUV_REL="third_party/libuv"
+LIBUV_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBUV_REL/libuv.a"
+LIBUV_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBUV_REL/libuv.a"
+LIBUV_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBUV_REL/libuv.a"
 
-# libuv
-LIBUV_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libuv/libuv.a"
-LIBUV_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libuv/libuv.a"
-LIBUV_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libuv/libuv.a"
-
-# libevent
-LIBEVENT_CORE_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent_core.a"
-LIBEVENT_CORE_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent_core.a"
-LIBEVENT_CORE_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent_core.a"
-
-LIBEVENT_EXTRA_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent_extra.a"
-LIBEVENT_EXTRA_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent_extra.a"
-LIBEVENT_EXTRA_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent_extra.a"
-
-LIBEVENT_PTHREADS_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent_pthreads.a"
-LIBEVENT_PTHREADS_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent_pthreads.a"
-LIBEVENT_PTHREADS_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent_pthreads.a"
-
-LIBEVENT_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/lib/libevent.a"
-LIBEVENT_IPHONESIMULATOR_ARM64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/lib/libevent.a"
-LIBEVENT_IPHONESIMULATOR_X86_64="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/lib/libevent.a"
+# libevent paths
+LIBEVENT_REL="third_party/libevent"
+LIBEVENT_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBEVENT_REL/libevent.a"
+LIBEVENT_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBEVENT_REL/libevent.a"
+LIBEVENT_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBEVENT_REL/libevent.a"
 
 # iphonesimulator universal
-LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libboringssl.a"
-LIBJUICE_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libjuice.a"
-LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/liblsquic.a"
-LIBUV_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libuv.a"
-LIBEVENT_IPHONESIMULATOR_UNIVERSAL="$IPHONESIMULATOR_UNIVERSAL_DIR/libevent.a"
+BORINGSSL_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libboringssl.a"
+LIBJUICE_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libjuice.a"
+LIBLSQUIC_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/liblsquic.a"
+LIBUV_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libuv.a"
+LIBEVENT_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libevent.a"
 
 # Build
-if [[ "${ENABLE_IPHONEOS_ARM64:-false}" == "true" ]]; then
-  build_arch "iphoneos-arm64" "iphoneos" "arm64"
-fi
-if [[ "${ENABLE_SIMULATOR_ARM64:-false}" == "true" ]]; then
-  build_arch "iphonesimulator-arm64" "iphonesimulator" "arm64"
-fi
-if [[ "${ENABLE_SIMULATOR_X86_64:-false}" == "true" ]]; then
-  build_arch "iphonesimulator-x86_64" "iphonesimulator" "x86_64"
-fi
-
-# Merge static libs (internal components)
-if [[ "${ENABLE_IPHONEOS_ARM64:-false}" == "true" ]]; then
-  merge_static_libs "$LIBBORINGSSL_IPHONEOS" "$LIBSSL_IPHONEOS" "$LIBCRYPTO_IPHONEOS"
-  merge_static_libs "$LIBEVENT_IPHONEOS" "$LIBEVENT_CORE_IPHONEOS" "$LIBEVENT_EXTRA_IPHONEOS" "$LIBEVENT_PTHREADS_IPHONEOS"
-fi
-if [[ "${ENABLE_SIMULATOR_ARM64:-false}" == "true" ]]; then
-  merge_static_libs "$LIBBORINGSSL_IPHONESIMULATOR_ARM64" "$LIBSSL_IPHONESIMULATOR_ARM64" "$LIBCRYPTO_IPHONESIMULATOR_ARM64"
-  merge_static_libs "$LIBEVENT_IPHONESIMULATOR_ARM64" "$LIBEVENT_CORE_IPHONESIMULATOR_ARM64" "$LIBEVENT_EXTRA_IPHONESIMULATOR_ARM64" "$LIBEVENT_PTHREADS_IPHONESIMULATOR_ARM64"
-fi
-if [[ "${ENABLE_SIMULATOR_X86_64:-false}" == "true" ]]; then
-  merge_static_libs "$LIBBORINGSSL_IPHONESIMULATOR_X86_64" "$LIBSSL_IPHONESIMULATOR_X86_64" "$LIBCRYPTO_IPHONESIMULATOR_X86_64"
-  merge_static_libs "$LIBEVENT_IPHONESIMULATOR_X86_64" "$LIBEVENT_CORE_IPHONESIMULATOR_X86_64" "$LIBEVENT_EXTRA_IPHONESIMULATOR_X86_64" "$LIBEVENT_PTHREADS_IPHONESIMULATOR_X86_64"
-fi
+for target in "${BUILD_TARGETS[@]}"; do
+  build_target "$target"
+done
 
 # Make Universal (Simulator)
 # This step needs to handle 1 or 2 simulator architectures
-make_universal_smart "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL" "$LIBBORINGSSL_IPHONESIMULATOR_ARM64" "$LIBBORINGSSL_IPHONESIMULATOR_X86_64"
-make_universal_smart "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL" "$LIBJUICE_IPHONESIMULATOR_ARM64" "$LIBJUICE_IPHONESIMULATOR_X86_64"
-make_universal_smart "$LIBUV_IPHONESIMULATOR_UNIVERSAL" "$LIBUV_IPHONESIMULATOR_ARM64" "$LIBUV_IPHONESIMULATOR_X86_64"
-make_universal_smart "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL" "$LIBLSQUIC_IPHONESIMULATOR_ARM64" "$LIBLSQUIC_IPHONESIMULATOR_X86_64"
-make_universal_smart "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL" "$LIBEVENT_IPHONESIMULATOR_ARM64" "$LIBEVENT_IPHONESIMULATOR_X86_64"
+make_universal_libs "$BORINGSSL_SIMULATOR_UNIVERSAL" \
+  "$BORINGSSL_SIMULATOR_ARM64" "$BORINGSSL_SIMULATOR_X86_64"
+
+make_universal_libs "$LIBJUICE_SIMULATOR_UNIVERSAL" \
+  "$LIBJUICE_SIMULATOR_ARM64" "$LIBJUICE_SIMULATOR_X86_64"
+
+make_universal_libs "$LIBUV_SIMULATOR_UNIVERSAL" \
+  "$LIBUV_SIMULATOR_ARM64" "$LIBUV_SIMULATOR_X86_64"
+
+make_universal_libs "$LIBLSQUIC_SIMULATOR_UNIVERSAL" \
+  "$LIBLSQUIC_SIMULATOR_ARM64" "$LIBLSQUIC_SIMULATOR_X86_64"
+
+make_universal_libs "$LIBEVENT_SIMULATOR_UNIVERSAL" \
+  "$LIBEVENT_SIMULATOR_ARM64" "$LIBEVENT_SIMULATOR_X86_64"
 
 # Strip final libs
 # green_echo "Strip final libs ..."
-# strip_static_lib "$LIBBORINGSSL_IPHONEOS"
-# strip_static_lib "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL"
+# strip_static_lib "$BORINGSSL_IPHONEOS"
+# strip_static_lib "$BORINGSSL_SIMULATOR_UNIVERSAL"
 # strip_static_lib "$LIBJUICE_IPHONEOS"
-# strip_static_lib "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL"
+# strip_static_lib "$LIBJUICE_SIMULATOR_UNIVERSAL"
 # strip_static_lib "$LIBUV_IPHONEOS"
-# strip_static_lib "$LIBUV_IPHONESIMULATOR_UNIVERSAL"
+# strip_static_lib "$LIBUV_SIMULATOR_UNIVERSAL"
 # strip_static_lib "$LIBLSQUIC_IPHONEOS"
-# strip_static_lib "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL"
+# strip_static_lib "$LIBLSQUIC_SIMULATOR_UNIVERSAL"
 # strip_static_lib "$LIBEVENT_IPHONEOS"
-# strip_static_lib "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL"
+# strip_static_lib "$LIBEVENT_SIMULATOR_UNIVERSAL"
 
 echo ""
 green_echo "Create iOS xcframework ..."
-# Note: create_xcframework_smart will automatically skip inputs that don't exist.
+THIRD_PARTY_DIR="$PROJECT_ROOT_DIR/third_party"
+
+# Note: create_xcframework will automatically skip inputs that don't exist.
 # It expects: output_path header_path [lib1 lib2 ...]
+create_xcframework "$BUILD_OUT/BoringSSL.xcframework" \
+  "$THIRD_PARTY_DIR/boringssl/include" \
+  "$BORINGSSL_IPHONEOS" "$BORINGSSL_SIMULATOR_UNIVERSAL"
 
-create_xcframework_smart "$BUILD_OUT_DIR/BoringSSL.xcframework" "$PROJECT_ROOT_DIR/third_party/boringssl/include" \
-  "$LIBBORINGSSL_IPHONEOS" "$LIBBORINGSSL_IPHONESIMULATOR_UNIVERSAL"
+create_xcframework "$BUILD_OUT/libjuice.xcframework" \
+  "$THIRD_PARTY_DIR/libjuice/include" \
+  "$LIBJUICE_IPHONEOS" "$LIBJUICE_SIMULATOR_UNIVERSAL"
 
-create_xcframework_smart "$BUILD_OUT_DIR/libjuice.xcframework" "$PROJECT_ROOT_DIR/third_party/libjuice/include" \
-  "$LIBJUICE_IPHONEOS" "$LIBJUICE_IPHONESIMULATOR_UNIVERSAL"
+create_xcframework "$BUILD_OUT/libuv.xcframework" \
+  "$THIRD_PARTY_DIR/libuv/include" \
+  "$LIBUV_IPHONEOS" "$LIBUV_SIMULATOR_UNIVERSAL"
 
-create_xcframework_smart "$BUILD_OUT_DIR/libuv.xcframework" "$PROJECT_ROOT_DIR/third_party/libuv/include" \
-  "$LIBUV_IPHONEOS" "$LIBUV_IPHONESIMULATOR_UNIVERSAL"
+create_xcframework "$BUILD_OUT/lsquic.xcframework" \
+  "$THIRD_PARTY_DIR/lsquic/include" \
+  "$LIBLSQUIC_IPHONEOS" "$LIBLSQUIC_SIMULATOR_UNIVERSAL"
 
-create_xcframework_smart "$BUILD_OUT_DIR/lsquic.xcframework" "$PROJECT_ROOT_DIR/third_party/lsquic/include" \
-  "$LIBLSQUIC_IPHONEOS" "$LIBLSQUIC_IPHONESIMULATOR_UNIVERSAL"
-
-create_xcframework_smart "$BUILD_OUT_DIR/libevent.xcframework" "$PROJECT_ROOT_DIR/third_party/libevent/include" \
-  "$LIBEVENT_IPHONEOS" "$LIBEVENT_IPHONESIMULATOR_UNIVERSAL"
+create_xcframework "$BUILD_OUT/libevent.xcframework" \
+  "$THIRD_PARTY_DIR/libevent/include" \
+  "$LIBEVENT_IPHONEOS" "$LIBEVENT_SIMULATOR_UNIVERSAL"
 
 # Patch libevent event-config.h
-EVENT_CONFIG_IPHONEOS="$BUILD_INTERMEDIATES_DIR/iphoneos-arm64/third_party/libevent/include/event2/event-config.h"
+EVENT_CONFIG_REL_PATH="third_party/libevent/include/event2/event-config.h"
 
-EVENT_CONFIG_IPHONESIMULATOR=""
-if [[ -f "$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/include/event2/event-config.h" ]]; then
-  EVENT_CONFIG_IPHONESIMULATOR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-arm64/third_party/libevent/include/event2/event-config.h"
-elif [[ -f "$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/include/event2/event-config.h" ]]; then
-  EVENT_CONFIG_IPHONESIMULATOR="$BUILD_INTERMEDIATES_DIR/iphonesimulator-x86_64/third_party/libevent/include/event2/event-config.h"
-fi
+LIBEVENT_IPHONEOS_SLICE_DIR="$BUILD_OUT/libevent.xcframework/ios-arm64"
+LIBEVENT_IPHONEOS_HEADERS_DIR="$LIBEVENT_IPHONEOS_SLICE_DIR/Headers"
+if [[ -d "$LIBEVENT_IPHONEOS_HEADERS_DIR" ]]; then
+  find "$LIBEVENT_IPHONEOS_HEADERS_DIR" -type f ! -name "*.h" -delete
 
-if [[ -f "$EVENT_CONFIG_IPHONEOS" ]] &&
-  [[ -d "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/" ]]; then
-  cp -f "$EVENT_CONFIG_IPHONEOS" "$BUILD_OUT_DIR/libevent.xcframework/ios-arm64/Headers/event2/"
-fi
-
-# Find simulator header dir dynamically
-if [[ -d "$BUILD_OUT_DIR/libevent.xcframework" ]]; then
-  SIM_HEADER_DIR=$(find "$BUILD_OUT_DIR/libevent.xcframework" -name "event2" -type d | grep "simulator" | head -n 1 || true)
-
-  if [[ -n "$EVENT_CONFIG_IPHONESIMULATOR" ]] && [[ -n "$SIM_HEADER_DIR" ]]; then
-    cp -f "$EVENT_CONFIG_IPHONESIMULATOR" "$SIM_HEADER_DIR/"
+  EVENT_CONFIG_IPHONEOS="$IPHONEOS_ARM64_DIR/$EVENT_CONFIG_REL_PATH"
+  if [[ -f "$EVENT_CONFIG_IPHONEOS" ]] &&
+    [[ -d "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/" ]]; then
+    cp -f "$EVENT_CONFIG_IPHONEOS" "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/"
   fi
 fi
 
-green_echo "Done. Artifacts in $BUILD_OUT_DIR"
+# Find simulator header dir dynamically
+if [[ -d "$BUILD_OUT/libevent.xcframework" ]]; then
+  LIBEVENT_SIMULATOR_SLICE_DIR=$(find "$BUILD_OUT/libevent.xcframework" \
+    -maxdepth 1 -name "*simulator*" -type d | head -n 1 || true)
+  LIBEVENT_SIMULATOR_HEADERS_DIR="$LIBEVENT_SIMULATOR_SLICE_DIR/Headers"
+fi
+
+if [[ -d "${LIBEVENT_SIMULATOR_HEADERS_DIR:-}" ]]; then
+  find "$LIBEVENT_SIMULATOR_HEADERS_DIR" -type f ! -name "*.h" -delete
+
+  EVENT_CONFIG_SIMULATOR=""
+  if [[ -f "$SIMULATOR_ARM64_DIR/$EVENT_CONFIG_REL_PATH" ]]; then
+    EVENT_CONFIG_SIMULATOR="$SIMULATOR_ARM64_DIR/$EVENT_CONFIG_REL_PATH"
+  elif [[ -f "$SIMULATOR_X86_64_DIR/$EVENT_CONFIG_REL_PATH" ]]; then
+    EVENT_CONFIG_SIMULATOR="$SIMULATOR_X86_64_DIR/$EVENT_CONFIG_REL_PATH"
+  fi
+
+  if [[ -f "$EVENT_CONFIG_SIMULATOR" ]] &&
+    [[ -d "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/" ]]; then
+    cp -f "$EVENT_CONFIG_SIMULATOR" "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/"
+  fi
+fi
+
+echo ""
+green_echo "Done. Artifacts in $BUILD_OUT"
