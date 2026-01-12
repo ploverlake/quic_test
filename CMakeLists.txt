@@ -5,6 +5,8 @@ project(quic_test C CXX)
 set(CMAKE_POLICY_DEFAULT_CMP0063 NEW)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/utils.cmake)
+
+# Set project root directory
 get_filename_component(PROJECT_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
 string(REGEX REPLACE "/+$" "" PROJECT_ROOT_DIR "${PROJECT_ROOT_DIR}")
 
@@ -60,6 +62,9 @@ endif ()
 if (UNIX)
   set(THREADS_PREFER_PTHREAD_FLAG ON)
 endif ()
+
+# To optimize binary size of BoringSSL
+# add_compile_definitions(OPENSSL_SMALL=1)
 
 set(BUILD_SHARED_LIBS
     OFF
@@ -147,6 +152,14 @@ set(RYML_USE_ASSERT
     CACHE BOOL "Disable ryml assertions" FORCE
 )
 
+# Build example binaries of lsquic only for non-iOS/Android platforms
+if (NOT BUILD_IOS_LIBS AND NOT BUILD_ANDROID_LIBS)
+  set(LSQUIC_BIN
+      ON
+      CACHE BOOL "Build example binaries of lsquic" FORCE
+  )
+endif ()
+
 # Use bundled BoringSSL, variables for lsquic
 set(LSQUIC_LIBSSL "BORINGSSL")
 set(BORINGSSL_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/boringssl/include)
@@ -165,29 +178,6 @@ if (BUILD_ANDROID_LIBS)
   set(CMAKE_USE_PTHREADS_INIT 1)
   set(Threads_FOUND TRUE) # cmake-lint: disable=C0103
 endif ()
-
-if (NOT BUILD_IOS_LIBS AND NOT BUILD_ANDROID_LIBS)
-  set(LSQUIC_BIN
-      ON
-      CACHE BOOL "Build example binaries of lsquic" FORCE
-  )
-
-  add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
-
-  if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
-    # Add pjsip cmake module path
-    list(APPEND CMAKE_MODULE_PATH
-         "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pjsip/cmake"
-    )
-
-    add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
-    add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)
-    add_subdirectory(third_party/pjsip/pjnath EXCLUDE_FROM_ALL)
-  endif ()
-endif ()
-
-# To optimize binary size of BoringSSL
-# add_compile_definitions(OPENSSL_SMALL=1)
 
 # Canonical variables for examples
 set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
@@ -230,5 +220,16 @@ if (CUSTOM_BORINGSSL_PREFIX_ENABLED)
 endif ()
 
 if (NOT BUILD_IOS_LIBS AND NOT BUILD_ANDROID_LIBS)
+  add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
+
+  # Add pjsip cmake module path
+  list(APPEND CMAKE_MODULE_PATH
+       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pjsip/cmake"
+  )
+
+  add_subdirectory(third_party/pjsip/pjlib EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/pjsip/pjlib-util EXCLUDE_FROM_ALL)
+  add_subdirectory(third_party/pjsip/pjnath EXCLUDE_FROM_ALL)
+
   add_subdirectory(src)
 endif ()

@@ -75,4 +75,5 @@ targets=(
 )
 cmake --build "$BUILD_DIR" --target "${targets[@]}"
 
+echo ""
 green_echo "Done. Artifacts in $BUILD_DIR"

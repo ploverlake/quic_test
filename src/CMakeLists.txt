@@ -62,12 +62,6 @@ target_link_libraries(
                           Threads::Threads
 )
 
-if (CUSTOM_BORINGSSL_PREFIX_ENABLED)
-  add_dependencies(juice_lsquic_test boringssl_prefix_symbols)
-  add_dependencies(wss_echo_server boringssl_prefix_symbols)
-  add_dependencies(wss_echo_client boringssl_prefix_symbols)
-endif ()
-
 add_executable(ws_echo_server ws_echo_server.cc)
 target_include_directories(
   ws_echo_server
@@ -86,13 +80,11 @@ target_include_directories(
 )
 target_link_libraries(ws_echo_client PRIVATE Threads::Threads)
 
-if (NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
-  add_executable(pjnath_demo pjnath_demo.cc)
-  target_include_directories(
-    pjnath_demo
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjlib/include
-            ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjlib-util/include
-            ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjnath/include
-  )
-  target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
-endif ()
+add_executable(pjnath_demo pjnath_demo.cc)
+target_include_directories(
+  pjnath_demo
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjlib/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjlib-util/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pjsip/pjnath/include
+)
+target_link_libraries(pjnath_demo PRIVATE pjnath pjlib-util)
