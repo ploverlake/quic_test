@@ -2,21 +2,51 @@
 set -euo pipefail
 
 PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
+PROG_NAME="$(basename "$0")"
+
 PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
 BUILD_DIR="$PROJECT_ROOT_DIR/build/example"
 
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
+yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
+
+usage() {
+  echo "Usage: $PROG_NAME [options]"
+  echo "Options:"
+  echo "  -c, --clean        Clean build directory before building"
+  echo "  -n, --no-prefix    Do not use custom BoringSSL prefix"
+  echo "  -r, --release      Build in Release mode (default is Debug)"
+  echo "  -v, --verbose      Enable verbose output"
+  echo "  -h, --help         Show this help message"
+}
 
 clean=0
 no_prefix=0
+verbose=0
 build_type="Debug"
-while getopts ":cnr" opt; do
-  case "$opt" in
-    c) clean=1 ;;
-    n) no_prefix=1 ;;
-    r) build_type="Release" ;;
-    *) ;;
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -c | --clean)
+      clean=1
+      ;;
+    -n | --no-prefix)
+      no_prefix=1
+      ;;
+    -r | --release)
+      build_type="Release"
+      ;;
+    -v | --verbose)
+      verbose=1
+      ;;
+    *)
+      yellow_echo "Warning: Ignoring unknown option: $1" >&2
+      ;;
   esac
+  shift
 done
 
 green_echo "Build example ..."
@@ -44,13 +74,13 @@ cmake_args=(
   -G Ninja
   -S "$PROJECT_ROOT_DIR"
   -B "$BUILD_DIR"
-  -Wno-dev
   -DCMAKE_BUILD_TYPE="$build_type"
   -DCUSTOM_CONFIG_ROOT="$PROJECT_ROOT_DIR/config"
 )
 
 if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
   cmake_args+=(
+    -Wno-dev
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   )
 fi
@@ -73,7 +103,13 @@ targets=(
   http_server
   http_client
 )
-cmake --build "$BUILD_DIR" --target "${targets[@]}"
+
+extra_args=()
+if [[ "$verbose" -eq 1 ]]; then
+  extra_args+=(--verbose)
+fi
+cmake --build "$BUILD_DIR" "${extra_args[@]+"${extra_args[@]}"}" \
+  --target "${targets[@]}"
 
 echo ""
 green_echo "Done. Artifacts in $BUILD_DIR"
