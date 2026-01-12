@@ -2,18 +2,16 @@
 set -euo pipefail
 
 PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
-PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
+PROG_NAME="$(basename "$0")"
 
+PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
 BUILD_ROOT="$PROJECT_ROOT_DIR/build/android"
 BUILD_OUT="$BUILD_ROOT/output"
 BUILD_INTERMEDIATES="$BUILD_ROOT/intermediates"
 BUILD_OUT_INCLUDE="$BUILD_OUT/include"
 BUILD_OUT_LIBS="$BUILD_OUT/libs"
 
-# Default to android-31, can be overridden by the first argument
 MIN_ANDROID_API_LEVEL=31
-
-# List of ABIs to build
 BUILD_ABIS=(
   "arm64-v8a"
   "armeabi-v7a"
@@ -31,25 +29,69 @@ if [[ ! -d "${ANDROID_NDK_HOME:-}" ]]; then
   exit 1
 fi
 
+usage() {
+  echo "Usage: $PROG_NAME [options] [android-platform]"
+  echo "Options:"
+  echo "  -v, --verbose    Enable verbose output"
+  echo "  -s, --strip      Strip output libraries"
+  echo "  -d, --debug      Build in Debug mode (default is Release)"
+  echo "  -h, --help       Show this help message"
+  echo ""
+  echo "Arguments:"
+  echo -n "  android-platform Optional. "
+  echo "e.g., android-31 (default: android-${MIN_ANDROID_API_LEVEL})"
+}
+
+verbose=0
+strip_libs=0
+build_type="Release"
+custom_android_platform="android-${MIN_ANDROID_API_LEVEL}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -v | --verbose)
+      verbose=1
+      ;;
+    -s | --strip)
+      strip_libs=1
+      ;;
+    -d | --debug)
+      build_type="Debug"
+      ;;
+    -*)
+      yellow_echo "Warning: Ignoring unknown option: $1" >&2
+      ;;
+    *)
+      custom_android_platform="$1"
+      ;;
+  esac
+  shift
+done
+
+if [[ "$build_type" == "Debug" ]] && [[ "$strip_libs" -eq 1 ]]; then
+  yellow_echo "Warning: Strip disabled because Debug build is enabled."
+  strip_libs=0
+fi
+
 # Validate format (android-XX) and minimum version
-input_platform=${1:-android-${MIN_ANDROID_API_LEVEL}}
-if [[ "$input_platform" =~ ^android-([0-9]+)$ ]]; then
+if [[ "$custom_android_platform" =~ ^android-([0-9]+)$ ]]; then
   version="${BASH_REMATCH[1]}"
   if [[ "$version" -lt "$MIN_ANDROID_API_LEVEL" ]]; then
     msg="Warning: Android platform version '$version' is lower than"
     msg="$msg ${MIN_ANDROID_API_LEVEL}."
     msg="$msg Defaulting to android-${MIN_ANDROID_API_LEVEL}."
     yellow_echo "$msg"
-    CUSTOM_ANDROID_PLATFORM="android-${MIN_ANDROID_API_LEVEL}"
-  else
-    CUSTOM_ANDROID_PLATFORM="$input_platform"
+    custom_android_platform="android-${MIN_ANDROID_API_LEVEL}"
   fi
 else
-  msg="Warning: Invalid Android platform format '$input_platform'."
+  msg="Warning: Invalid Android platform format '$custom_android_platform'."
   msg="$msg Expected 'android-XX'."
   msg="$msg Defaulting to android-${MIN_ANDROID_API_LEVEL}."
   yellow_echo "$msg"
-  CUSTOM_ANDROID_PLATFORM="android-${MIN_ANDROID_API_LEVEL}"
+  custom_android_platform="android-${MIN_ANDROID_API_LEVEL}"
 fi
 
 # Detect llvm-strip
@@ -77,7 +119,7 @@ fi
 green_echo "Build Android Libs ..."
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
 green_echo "ANDROID_NDK_HOME: $ANDROID_NDK_HOME"
-green_echo "ANDROID_PLATFORM: $CUSTOM_ANDROID_PLATFORM"
+green_echo "ANDROID_PLATFORM: $custom_android_platform"
 green_echo "BUILD_OUT: $BUILD_OUT"
 
 rm -rf "$BUILD_ROOT"
@@ -95,8 +137,8 @@ build_arch() {
     -DBUILD_ANDROID_LIBS=ON
     -DCMAKE_TOOLCHAIN_FILE="$toolchain"
     -DANDROID_ABI="$abi"
-    -DANDROID_PLATFORM="$CUSTOM_ANDROID_PLATFORM"
-    -DCMAKE_BUILD_TYPE=Release
+    -DANDROID_PLATFORM="$custom_android_platform"
+    -DCMAKE_BUILD_TYPE="$build_type"
   )
 
   if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
@@ -107,7 +149,7 @@ build_arch() {
   fi
 
   echo ""
-  green_echo "Build arch '$abi' (API '$CUSTOM_ANDROID_PLATFORM') ..."
+  green_echo "Build arch '$abi' (API '$custom_android_platform') ..."
   cmake "${cmake_args[@]}"
 
   echo ""
@@ -118,22 +160,28 @@ build_arch() {
     juice
     lsquic
   )
-  cmake --build "$build_dir" --target "${targets[@]}"
+
+  local extra_args=()
+  if [[ "$verbose" -eq 1 ]]; then
+    extra_args+=(--verbose)
+  fi
+  cmake --build "$build_dir" "${extra_args[@]+"${extra_args[@]}"}" \
+    --target "${targets[@]}"
 
   # Copy libs
   local out_lib_dir="$BUILD_OUT_LIBS/$abi"
   mkdir -p "$out_lib_dir"
 
   # Path aliases for readability
-  local bssl_dir="$build_dir/third_party/boringssl"
+  local boringssl_dir="$build_dir/third_party/boringssl"
   local event_dir="$build_dir/third_party/libevent"
   local uv_dir="$build_dir/third_party/libuv"
   local juice_dir="$build_dir/third_party/libjuice"
   local lsquic_dir="$build_dir/third_party/lsquic/src/liblsquic"
 
   # boringssl
-  cp "$bssl_dir/libcrypto.a" "$out_lib_dir/"
-  cp "$bssl_dir/libssl.a" "$out_lib_dir/"
+  cp "$boringssl_dir/libcrypto.a" "$out_lib_dir/"
+  cp "$boringssl_dir/libssl.a" "$out_lib_dir/"
 
   # libevent
   cp "$event_dir/lib/libevent_core.a" "$out_lib_dir/"
@@ -150,13 +198,13 @@ build_arch() {
   cp "$lsquic_dir/liblsquic.a" "$out_lib_dir/"
 
   # Strip libs
-  # if [[ -x "$STRIP_TOOL" ]]; then
-  #   # Use -g (same as --strip-debug) to keep symbols needed for linking
-  #   for lib in "$out_lib_dir"/*.a; do
-  #     green_echo "Stripping $lib"
-  #     "$STRIP_TOOL" -g "$lib"
-  #   done
-  # fi
+  if [[ "$strip_libs" -eq 1 ]] && [[ -x "$STRIP_TOOL" ]]; then
+    # Use -g (same as --strip-debug) to keep symbols needed for linking
+    for lib in "$out_lib_dir"/*.a; do
+      green_echo "Stripping $lib"
+      "$STRIP_TOOL" -g "$lib"
+    done
+  fi
 
   # Copy libevent generated headers (event-config.h) which are arch-specific
   # Scheme A: Separate directories per ABI under include/libevent
