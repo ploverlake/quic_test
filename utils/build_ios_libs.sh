@@ -2,18 +2,16 @@
 set -euo pipefail
 
 PROG_DIR="$(cd -- "$(dirname "$0")" && pwd -P)"
-PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
+PROG_NAME="$(basename "$0")"
 
+PROJECT_ROOT_DIR="$(cd -- "$PROG_DIR/.." && pwd -P)"
 BUILD_ROOT="$PROJECT_ROOT_DIR/build/ios"
 BUILD_OUT="$BUILD_ROOT/xcframework"
 BUILD_INTERMEDIATES="$BUILD_ROOT/intermediates"
 BUILD_SIMULATOR_UNIVERSAL="$BUILD_INTERMEDIATES/iphonesimulator-universal"
 
-# Default to 11.0, can be overridden by the first argument
 MIN_DEPLOYMENT_TARGET="11.0"
-
-# List of targets to build
-BUILD_TARGETS=(
+BUILD_PLATFORMS=(
   "iphoneos-arm64"
   "iphonesimulator-arm64"
   "iphonesimulator-x86_64"
@@ -28,28 +26,70 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 
-# Parse MIN_DEPLOYMENT_TARGET into major/minor
-if [[ "$MIN_DEPLOYMENT_TARGET" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
-  MIN_DEPLOYMENT_TARGET_MAJOR="${BASH_REMATCH[1]}"
-  MIN_DEPLOYMENT_TARGET_MINOR="${BASH_REMATCH[2]}"
-else
-  # Fallback logic if needed, though MIN_DEPLOYMENT_TARGET is hardcoded above
-  MIN_DEPLOYMENT_TARGET_MAJOR=11
-  MIN_DEPLOYMENT_TARGET_MINOR=0
+if [[ ! "$MIN_DEPLOYMENT_TARGET" =~ ^[0-9]+\.[0-9]+$ ]]; then
+  msg="Error: MIN_DEPLOYMENT_TARGET must be in 'xx.x' format (e.g., 11.0)."
+  msg="$msg Current value: '$MIN_DEPLOYMENT_TARGET'"
+  red_echo "$msg"
+  exit 1
+fi
+
+MIN_DEPLOYMENT_TARGET_MAJOR="${MIN_DEPLOYMENT_TARGET%.*}"
+MIN_DEPLOYMENT_TARGET_MINOR="${MIN_DEPLOYMENT_TARGET##*.}"
+
+usage() {
+  echo "Usage: $PROG_NAME [options] [deployment-target]"
+  echo "Options:"
+  echo "  -v, --verbose    Enable verbose output"
+  echo "  -s, --strip      Strip output libraries"
+  echo "  -d, --debug      Build in Debug mode (default is Release)"
+  echo "  -h, --help       Show this help message"
+  echo ""
+  echo "Arguments:"
+  echo -n "  deployment-target Optional. "
+  echo "e.g., 11.0 (default: ${MIN_DEPLOYMENT_TARGET})"
+}
+
+verbose=0
+strip_libs=0
+build_type="Release"
+custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -v | --verbose)
+      verbose=1
+      ;;
+    -s | --strip)
+      strip_libs=1
+      ;;
+    -d | --debug)
+      build_type="Debug"
+      ;;
+    -*)
+      yellow_echo "Warning: Ignoring unknown option: $1" >&2
+      ;;
+    *)
+      custom_deployment_target="$1"
+      ;;
+  esac
+  shift
+done
+
+if [[ "$build_type" == "Debug" ]] && [[ "$strip_libs" -eq 1 ]]; then
+  yellow_echo "Warning: Strip disabled because Debug build is enabled."
+  strip_libs=0
 fi
 
 # Validate format (xx.x or xx) and minimum version
-input_target=${1:-$MIN_DEPLOYMENT_TARGET}
-if [[ "$input_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
+if [[ "$custom_deployment_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
   input_major="${BASH_REMATCH[1]}"
   input_minor="${BASH_REMATCH[3]}" # Because of the nested group (\.([0-9]+))?
 
   # Default minor to 0 if not provided
-  if [[ -z "$input_minor" ]]; then
-    check_minor=0
-  else
-    check_minor="$input_minor"
-  fi
+  check_minor="${input_minor:-0}"
 
   # Version comparison logic
   is_valid_version=1
@@ -61,23 +101,19 @@ if [[ "$input_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
   fi
 
   if [[ "$is_valid_version" -eq 0 ]]; then
-    msg="Warning: Deployment target '$input_target' is lower than"
+    msg="Warning: Deployment target '$custom_deployment_target' is lower than"
     msg="$msg ${MIN_DEPLOYMENT_TARGET}. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
     yellow_echo "$msg"
-    CUSTOM_DEPLOYMENT_TARGET="$MIN_DEPLOYMENT_TARGET"
-  else
-    if [[ -z "$input_minor" ]]; then
-      CUSTOM_DEPLOYMENT_TARGET="${input_major}.0"
-    else
-      CUSTOM_DEPLOYMENT_TARGET="$input_target"
-    fi
+    custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
+  elif [[ -z "$input_minor" ]]; then
+    custom_deployment_target="${input_major}.0"
   fi
 else
-  msg="Warning: Invalid deployment target format '$input_target'."
+  msg="Warning: Invalid deployment target format '$custom_deployment_target'."
   msg="$msg Expected 'xx.x' or 'xx'."
   msg="$msg Defaulting to ${MIN_DEPLOYMENT_TARGET}."
   yellow_echo "$msg"
-  CUSTOM_DEPLOYMENT_TARGET="$MIN_DEPLOYMENT_TARGET"
+  custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
 fi
 
 # Check if CMake version is 4.0 or greater
@@ -92,7 +128,7 @@ fi
 
 green_echo "Build iOS XCFramework ..."
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
-green_echo "DEPLOYMENT_TARGET: $CUSTOM_DEPLOYMENT_TARGET"
+green_echo "DEPLOYMENT_TARGET: $custom_deployment_target"
 green_echo "BUILD_OUT: $BUILD_OUT"
 
 cd "$PROJECT_ROOT_DIR"
@@ -115,21 +151,21 @@ merge_static_libs() {
   fi
 }
 
-build_target() {
-  local name="$1"
-  local sdk="${name%-*}"
-  local arch="${name##*-}"
-  local build_dir="$BUILD_INTERMEDIATES/$name"
+build_platform() {
+  local platform_name="$1"
+  local platform_sdk="${platform_name%-*}"
+  local platform_arch="${platform_name##*-}"
+  local build_dir="$BUILD_INTERMEDIATES/$platform_name"
 
   local cmake_args=(
     -G Ninja
     -S "$PROJECT_ROOT_DIR"
     -B "$build_dir"
     -DBUILD_IOS_LIBS=ON
-    -DCMAKE_OSX_SYSROOT="$sdk"
-    -DCMAKE_OSX_ARCHITECTURES="$arch"
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$CUSTOM_DEPLOYMENT_TARGET"
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_OSX_SYSROOT="$platform_sdk"
+    -DCMAKE_OSX_ARCHITECTURES="$platform_arch"
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$custom_deployment_target"
+    -DCMAKE_BUILD_TYPE="$build_type"
   )
 
   if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
@@ -140,7 +176,7 @@ build_target() {
   fi
 
   echo ""
-  green_echo "Build $name (Deployment Target '$CUSTOM_DEPLOYMENT_TARGET') ..."
+  green_echo "Build $platform_name (Deployment '$custom_deployment_target') ..."
   cmake "${cmake_args[@]}"
 
   echo ""
@@ -151,7 +187,13 @@ build_target() {
     juice
     lsquic
   )
-  cmake --build "$build_dir" --target "${targets[@]}"
+
+  local extra_args=()
+  if [[ "$verbose" -eq 1 ]]; then
+    extra_args+=(--verbose)
+  fi
+  cmake --build "$build_dir" "${extra_args[@]+"${extra_args[@]}"}" \
+    --target "${targets[@]}"
 
   # Path aliases for readability
   local bssl_dir="$build_dir/third_party/boringssl"
@@ -189,6 +231,14 @@ make_universal_libs() {
   fi
 }
 
+strip_static_lib() {
+  local lib="$1"
+  if [[ -f "$lib" ]]; then
+    green_echo "Stripping $lib"
+    xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
+  fi
+}
+
 create_xcframework() {
   local out="$1"
   local headers="$2"
@@ -217,7 +267,14 @@ create_xcframework() {
       src_dir="$(dirname "$headers")"
     fi
 
-    if [[ ! -f "$out/Info.plist" ]] || [[ ! -d "$src_dir" ]]; then
+    if [[ ! -f "$out/Info.plist" ]]; then
+      msg="Warning: Cannot inject git info. Info.plist not found in '$out'."
+      yellow_echo "$msg"
+      return 0
+    fi
+    if [[ ! -d "$src_dir" ]]; then
+      msg="Warning: Cannot inject git info. Source dir '$src_dir' not found."
+      yellow_echo "$msg"
       return 0
     fi
 
@@ -244,14 +301,6 @@ create_xcframework() {
     fi
   else
     yellow_echo "Skipping $out (no input libraries)"
-  fi
-}
-
-strip_static_lib() {
-  local lib="$1"
-  if [[ -f "$lib" ]]; then
-    green_echo "Strip $lib"
-    xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
   fi
 }
 
@@ -298,8 +347,8 @@ LIBUV_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libuv.a"
 LIBEVENT_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libevent.a"
 
 # Build
-for target in "${BUILD_TARGETS[@]}"; do
-  build_target "$target"
+for platform in "${BUILD_PLATFORMS[@]}"; do
+  build_platform "$platform"
 done
 
 # Make Universal (Simulator)
@@ -320,17 +369,20 @@ make_universal_libs "$LIBEVENT_SIMULATOR_UNIVERSAL" \
   "$LIBEVENT_SIMULATOR_ARM64" "$LIBEVENT_SIMULATOR_X86_64"
 
 # Strip final libs
-# green_echo "Strip final libs ..."
-# strip_static_lib "$BORINGSSL_IPHONEOS"
-# strip_static_lib "$BORINGSSL_SIMULATOR_UNIVERSAL"
-# strip_static_lib "$LIBJUICE_IPHONEOS"
-# strip_static_lib "$LIBJUICE_SIMULATOR_UNIVERSAL"
-# strip_static_lib "$LIBUV_IPHONEOS"
-# strip_static_lib "$LIBUV_SIMULATOR_UNIVERSAL"
-# strip_static_lib "$LIBLSQUIC_IPHONEOS"
-# strip_static_lib "$LIBLSQUIC_SIMULATOR_UNIVERSAL"
-# strip_static_lib "$LIBEVENT_IPHONEOS"
-# strip_static_lib "$LIBEVENT_SIMULATOR_UNIVERSAL"
+if [[ "$strip_libs" -eq 1 ]]; then
+  echo ""
+  green_echo "Strip final libs ..."
+  strip_static_lib "$BORINGSSL_IPHONEOS"
+  strip_static_lib "$BORINGSSL_SIMULATOR_UNIVERSAL"
+  strip_static_lib "$LIBJUICE_IPHONEOS"
+  strip_static_lib "$LIBJUICE_SIMULATOR_UNIVERSAL"
+  strip_static_lib "$LIBUV_IPHONEOS"
+  strip_static_lib "$LIBUV_SIMULATOR_UNIVERSAL"
+  strip_static_lib "$LIBLSQUIC_IPHONEOS"
+  strip_static_lib "$LIBLSQUIC_SIMULATOR_UNIVERSAL"
+  strip_static_lib "$LIBEVENT_IPHONEOS"
+  strip_static_lib "$LIBEVENT_SIMULATOR_UNIVERSAL"
+fi
 
 echo ""
 green_echo "Create iOS xcframework ..."
