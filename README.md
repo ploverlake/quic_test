@@ -85,15 +85,15 @@ Build enables LSQUIC demo binaries (require libevent):
 
 ```bash
 $ ./build/example/src/third_party/lsquic/bin/echo_server \
-  -s 127.0.0.1:10086 \
-  -c localhost,/path/cert.crt,/path/privkey.key -L info
+    -s 127.0.0.1:10086 \
+    -c localhost,/path/cert.crt,/path/privkey.key -L info
 ```
 
 - Echo client:
 
 ```bash
 $ ./build/example/src/third_party/lsquic/bin/echo_client \
-  -s 127.0.0.1:10086 -H localhost -L info
+    -s 127.0.0.1:10086 -H localhost -L info
 ```
 
 Type a line and press Enter to see echo.
@@ -134,16 +134,16 @@ Steps:
    ```bash
    $ cd third_party/boringssl
    $ go run util/read_symbols.go -out build/boringssl_symbols.txt \
-     /path/to/libcrypto.a /path/to/libssl.a
+       /path/to/libcrypto.a /path/to/libssl.a
    ```
 
 3. Reconfigure with prefixing enabled and rebuild
 
    ```bash
    $ cmake -G Ninja -S . -B build \
-     -DCMAKE_BUILD_TYPE=Release \
-     -DBORINGSSL_PREFIX=MYBSSL_ \
-     -DBORINGSSL_PREFIX_SYMBOLS="/path/to/boringssl_symbols.txt"
+       -DCMAKE_BUILD_TYPE=Release \
+       -DBORINGSSL_PREFIX=MYBSSL_ \
+       -DBORINGSSL_PREFIX_SYMBOLS="/path/to/boringssl_symbols.txt"
    $ ninja -C build ssl crypto
    ```
 
@@ -161,33 +161,27 @@ Helper scripts are located in `utils/`.
 
 Builds the example project
 
-- **Usage**: `./utils/build_example.sh [-c]`
-  - `-c`: Clean the build directory before building.
+- **Usage**: `./utils/build_example.sh [options]`
+- **Tip**: Run with `--help` to see all available options.
 
 ### `utils/build_ios_libs.sh`
 
 Builds iOS static libraries for project dependencies.
 
-- **Usage**: `./utils/build_ios_libs.sh`
+- **Usage**: `./utils/build_ios_libs.sh [options] [deployment-target]`
+- **Tip**: Run with `--help` to see all available options.
 - **Features**:
   - Builds `iphoneos` (arm64) and `iphonesimulator` (arm64, x86_64) architectures.
-  - Generates XCFrameworks in `build/ios/xcframework` for:
-    - `BoringSSL`
-    - `libjuice`
-    - `libuv`
-    - `lsquic`
-    - `libevent`
-  - Patches `event-config.h` for `libevent` to support multi-architecture headers.
+  - Default deployment target: `11.0`.
+  - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
 
 ### `utils/build_android_libs.sh`
 
 Builds Android static libraries for project dependencies.
 
-- **Usage**: `./utils/build_android_libs.sh`
+- **Usage**: `./utils/build_android_libs.sh [options] [android-platform]`
+- **Tip**: Run with `--help` to see all available options.
 - **Features**:
-  - Builds for multiple ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`.
-  - API Level: 31 (Android 12).
-  - Outputs to `build/android/output`:
-    - `libs/<abi>/`: Static libraries (`.a`).
-    - `include/`: Headers (organized by library, with cleanups).
-  - Dependencies built: `BoringSSL`, `libevent`, `libuv`, `libjuice`, `lsquic`.
+  - Builds for multiple ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`.
+  - Default API Level: `31` (Android 12).
+  - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
