@@ -17,6 +17,16 @@ BUILD_PLATFORMS=(
   "iphonesimulator-x86_64"
 )
 
+# xcframework_name, lib_rel, include_rel, product_rel
+# include_rel and product_rel are relative to lib_rel
+BUILD_LIBS_INFO=(
+  "BoringSSL,third_party/boringssl,include,libboringssl.a"
+  "libjuice,third_party/libjuice,include,libjuice.a"
+  "lsquic,third_party/lsquic,include,src/liblsquic/liblsquic.a"
+  "libevent,third_party/libevent,include,libevent.a"
+  "libuv,third_party/libuv,include,libuv.a"
+)
+
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
 red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
@@ -312,132 +322,117 @@ create_xcframework() {
   fi
 }
 
-# Define base paths for intermediates
-IPHONEOS_ARM64_DIR="$BUILD_INTERMEDIATES/iphoneos-arm64"
-SIMULATOR_ARM64_DIR="$BUILD_INTERMEDIATES/iphonesimulator-arm64"
-SIMULATOR_X86_64_DIR="$BUILD_INTERMEDIATES/iphonesimulator-x86_64"
+pick_first_existing_config() {
+  local sdk="$1"
+  local rel="$2"
+  local platform=""
+  local result=""
 
-# boringssl paths
-BORINGSSL_REL="third_party/boringssl"
-BORINGSSL_IPHONEOS="$IPHONEOS_ARM64_DIR/$BORINGSSL_REL/libboringssl.a"
-BORINGSSL_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$BORINGSSL_REL/libboringssl.a"
-BORINGSSL_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$BORINGSSL_REL/libboringssl.a"
+  for platform in "${BUILD_PLATFORMS[@]+"${BUILD_PLATFORMS[@]}"}"; do
+    [[ "${platform%-*}" == "$sdk" ]] || continue
+    result="$BUILD_INTERMEDIATES/$platform/$rel"
+    if [[ -f "$result" ]]; then
+      echo "$result"
+      return 0
+    fi
+  done
 
-# libjuice paths
-LIBJUICE_REL="third_party/libjuice"
-LIBJUICE_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBJUICE_REL/libjuice.a"
-LIBJUICE_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBJUICE_REL/libjuice.a"
-LIBJUICE_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBJUICE_REL/libjuice.a"
+  return 1
+}
 
-# liblsquic paths
-LSQUIC_REL="third_party/lsquic/src/liblsquic"
-LSQUIC_IPHONEOS="$IPHONEOS_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
-LSQUIC_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
-LSQUIC_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LSQUIC_REL/liblsquic.a"
+patch_libevent_event_config() {
+  local libevent_xcframework_dir="$BUILD_OUT/libevent.xcframework"
+  [[ -d "$libevent_xcframework_dir" ]] || return 0
 
-# libevent paths
-LIBEVENT_REL="third_party/libevent"
-LIBEVENT_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBEVENT_REL/libevent.a"
-LIBEVENT_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBEVENT_REL/libevent.a"
-LIBEVENT_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBEVENT_REL/libevent.a"
+  local libevent_rel="third_party/libevent"
+  local libevent_config_rel="$libevent_rel/include/event2/event-config.h"
 
-# libuv paths
-LIBUV_REL="third_party/libuv"
-LIBUV_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBUV_REL/libuv.a"
-LIBUV_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBUV_REL/libuv.a"
-LIBUV_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBUV_REL/libuv.a"
+  local libevent_iphoneos_slice="$(
+    find "$libevent_xcframework_dir" -maxdepth 1 -type d -name "ios-*" \
+      ! -name "*simulator*" | head -n 1 || true
+  )"
+  local libevent_simulator_slice="$(
+    find "$libevent_xcframework_dir" -maxdepth 1 -type d -name "*simulator*" |
+      head -n 1 || true
+  )"
 
-# iphonesimulator universal
-BORINGSSL_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libboringssl.a"
-LIBJUICE_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libjuice.a"
-LSQUIC_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/liblsquic.a"
-LIBUV_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libuv.a"
-LIBEVENT_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libevent.a"
+  local libevent_iphoneos_headers=""
+  if [[ -n "$libevent_iphoneos_slice" ]]; then
+    libevent_iphoneos_headers="${libevent_iphoneos_slice%/}/Headers"
+  fi
 
-# Build
-for platform in "${BUILD_PLATFORMS[@]}"; do
+  local libevent_simulator_headers=""
+  if [[ -n "$libevent_simulator_slice" ]]; then
+    libevent_simulator_headers="${libevent_simulator_slice%/}/Headers"
+  fi
+
+  local libevent_iphoneos_config_src="$(
+    pick_first_existing_config "iphoneos" "$libevent_config_rel" || true
+  )"
+  local libevent_simulator_config_src="$(
+    pick_first_existing_config "iphonesimulator" "$libevent_config_rel" || true
+  )"
+
+  if [[ -n "$libevent_iphoneos_headers" ]] &&
+    [[ -d "$libevent_iphoneos_headers" ]]; then
+    find "$libevent_iphoneos_headers" -type f ! -name "*.h" -delete
+    if [[ -f "$libevent_iphoneos_config_src" ]] &&
+      [[ -d "$libevent_iphoneos_headers/event2" ]]; then
+      cp -f "$libevent_iphoneos_config_src" \
+        "$libevent_iphoneos_headers/event2/"
+    fi
+  fi
+
+  if [[ -n "$libevent_simulator_headers" ]] &&
+    [[ -d "$libevent_simulator_headers" ]]; then
+    find "$libevent_simulator_headers" -type f ! -name "*.h" -delete
+    if [[ -f "$libevent_simulator_config_src" ]] &&
+      [[ -d "$libevent_simulator_headers/event2" ]]; then
+      cp -f "$libevent_simulator_config_src" \
+        "$libevent_simulator_headers/event2/"
+    fi
+  fi
+}
+
+for platform in "${BUILD_PLATFORMS[@]+"${BUILD_PLATFORMS[@]}"}"; do
   build_platform "$platform"
 done
 
-# Make Universal (Simulator)
-# This step needs to handle 1 or 2 simulator architectures
-make_universal_libs "$BORINGSSL_SIMULATOR_UNIVERSAL" \
-  "$BORINGSSL_SIMULATOR_ARM64" "$BORINGSSL_SIMULATOR_X86_64"
-
-make_universal_libs "$LIBJUICE_SIMULATOR_UNIVERSAL" \
-  "$LIBJUICE_SIMULATOR_ARM64" "$LIBJUICE_SIMULATOR_X86_64"
-
-make_universal_libs "$LSQUIC_SIMULATOR_UNIVERSAL" \
-  "$LSQUIC_SIMULATOR_ARM64" "$LSQUIC_SIMULATOR_X86_64"
-
-make_universal_libs "$LIBEVENT_SIMULATOR_UNIVERSAL" \
-  "$LIBEVENT_SIMULATOR_ARM64" "$LIBEVENT_SIMULATOR_X86_64"
-
-make_universal_libs "$LIBUV_SIMULATOR_UNIVERSAL" \
-  "$LIBUV_SIMULATOR_ARM64" "$LIBUV_SIMULATOR_X86_64"
-
 echo ""
 green_echo "Create iOS xcframework ..."
+for lib_info in "${BUILD_LIBS_INFO[@]+"${BUILD_LIBS_INFO[@]}"}"; do
+  IFS=',' read -r xcframework_name lib_rel include_rel product_rel \
+    <<<"$lib_info"
 
-# Note: create_xcframework will automatically skip inputs that don't exist.
-# It expects: output_path header_path [lib1 lib2 ...]
-create_xcframework "$BUILD_OUT/BoringSSL.xcframework" \
-  "$PROJECT_ROOT_DIR/third_party/boringssl/include" \
-  "$BORINGSSL_IPHONEOS" "$BORINGSSL_SIMULATOR_UNIVERSAL"
+  product_iphoneos=""
+  product_simulators=()
+  for platform in "${BUILD_PLATFORMS[@]+"${BUILD_PLATFORMS[@]}"}"; do
+    build_dir="$BUILD_INTERMEDIATES/$platform"
+    build_sdk="${platform%-*}"
+    if [[ "$build_sdk" == "iphoneos" ]]; then
+      product_iphoneos="$build_dir/$lib_rel/$product_rel"
+    elif [[ "$build_sdk" == "iphonesimulator" ]]; then
+      product_simulators+=("$build_dir/$lib_rel/$product_rel")
+    fi
+  done
 
-create_xcframework "$BUILD_OUT/libjuice.xcframework" \
-  "$PROJECT_ROOT_DIR/third_party/libjuice/include" \
-  "$LIBJUICE_IPHONEOS" "$LIBJUICE_SIMULATOR_UNIVERSAL"
+  product_name="$(basename "$product_rel")"
+  product_simulator_universal="$BUILD_SIMULATOR_UNIVERSAL/$product_name"
 
-create_xcframework "$BUILD_OUT/lsquic.xcframework" \
-  "$PROJECT_ROOT_DIR/third_party/lsquic/include" \
-  "$LSQUIC_IPHONEOS" "$LSQUIC_SIMULATOR_UNIVERSAL"
+  # Make Universal (Simulator)
+  # This step needs to handle 1 or 2 simulator architectures
+  make_universal_libs "$product_simulator_universal" \
+    "${product_simulators[@]+"${product_simulators[@]}"}"
 
-create_xcframework "$BUILD_OUT/libevent.xcframework" \
-  "$PROJECT_ROOT_DIR/third_party/libevent/include" \
-  "$LIBEVENT_IPHONEOS" "$LIBEVENT_SIMULATOR_UNIVERSAL"
-
-create_xcframework "$BUILD_OUT/libuv.xcframework" \
-  "$PROJECT_ROOT_DIR/third_party/libuv/include" \
-  "$LIBUV_IPHONEOS" "$LIBUV_SIMULATOR_UNIVERSAL"
+  # Note: create_xcframework will automatically skip inputs that don't exist.
+  # It expects: output_path header_path [lib1 lib2 ...]
+  create_xcframework "$BUILD_OUT/${xcframework_name}.xcframework" \
+    "$PROJECT_ROOT_DIR/$lib_rel/$include_rel" \
+    "$product_iphoneos" "$product_simulator_universal"
+done
 
 # Patch libevent event-config.h
-LIBEVENT_CONFIG_REL_PATH="third_party/libevent/include/event2/event-config.h"
-
-LIBEVENT_IPHONEOS_SLICE_DIR="$BUILD_OUT/libevent.xcframework/ios-arm64"
-LIBEVENT_IPHONEOS_HEADERS_DIR="$LIBEVENT_IPHONEOS_SLICE_DIR/Headers"
-if [[ -d "$LIBEVENT_IPHONEOS_HEADERS_DIR" ]]; then
-  find "$LIBEVENT_IPHONEOS_HEADERS_DIR" -type f ! -name "*.h" -delete
-
-  LIBEVENT_CONFIG_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBEVENT_CONFIG_REL_PATH"
-  if [[ -f "$LIBEVENT_CONFIG_IPHONEOS" ]] &&
-    [[ -d "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/" ]]; then
-    cp -f "$LIBEVENT_CONFIG_IPHONEOS" "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/"
-  fi
-fi
-
-# Find simulator header dir dynamically
-if [[ -d "$BUILD_OUT/libevent.xcframework" ]]; then
-  LIBEVENT_SIMULATOR_SLICE_DIR=$(find "$BUILD_OUT/libevent.xcframework" \
-    -maxdepth 1 -name "*simulator*" -type d | head -n 1 || true)
-  LIBEVENT_SIMULATOR_HEADERS_DIR="$LIBEVENT_SIMULATOR_SLICE_DIR/Headers"
-fi
-
-if [[ -d "${LIBEVENT_SIMULATOR_HEADERS_DIR:-}" ]]; then
-  find "$LIBEVENT_SIMULATOR_HEADERS_DIR" -type f ! -name "*.h" -delete
-
-  LIBEVENT_CONFIG_SIMULATOR=""
-  if [[ -f "$SIMULATOR_ARM64_DIR/$LIBEVENT_CONFIG_REL_PATH" ]]; then
-    LIBEVENT_CONFIG_SIMULATOR="$SIMULATOR_ARM64_DIR/$LIBEVENT_CONFIG_REL_PATH"
-  elif [[ -f "$SIMULATOR_X86_64_DIR/$LIBEVENT_CONFIG_REL_PATH" ]]; then
-    LIBEVENT_CONFIG_SIMULATOR="$SIMULATOR_X86_64_DIR/$LIBEVENT_CONFIG_REL_PATH"
-  fi
-
-  if [[ -f "$LIBEVENT_CONFIG_SIMULATOR" ]] &&
-    [[ -d "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/" ]]; then
-    cp -f "$LIBEVENT_CONFIG_SIMULATOR" "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/"
-  fi
-fi
+patch_libevent_event_config
 
 echo ""
 green_echo "Done. Artifacts in $BUILD_OUT"
