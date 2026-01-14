@@ -151,6 +151,14 @@ merge_static_libs() {
   fi
 }
 
+strip_static_lib() {
+  local lib="$1"
+  if [[ -f "$lib" ]]; then
+    green_echo "Stripping $lib"
+    xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
+  fi
+}
+
 build_platform() {
   local platform_name="$1"
   local platform_sdk="${platform_name%-*}"
@@ -196,14 +204,14 @@ build_platform() {
     --target "${targets[@]}"
 
   # Path aliases for readability
-  local bssl_dir="$build_dir/third_party/boringssl"
+  local boringssl_dir="$build_dir/third_party/boringssl"
   local event_dir="$build_dir/third_party/libevent"
 
   # Merge BoringSSL (libboringssl.a)
   # Note: BoringSSL builds libcrypto.a and libssl.a separately
-  merge_static_libs "$bssl_dir/libboringssl.a" \
-    "$bssl_dir/libcrypto.a" \
-    "$bssl_dir/libssl.a"
+  merge_static_libs "$boringssl_dir/libboringssl.a" \
+    "$boringssl_dir/libcrypto.a" \
+    "$boringssl_dir/libssl.a"
 
   # Merge Libevent (libevent.a)
   # Note: Libevent builds core, extra, pthreads separately in this config
@@ -211,6 +219,14 @@ build_platform() {
     "$event_dir/lib/libevent_core.a" \
     "$event_dir/lib/libevent_extra.a" \
     "$event_dir/lib/libevent_pthreads.a"
+
+  if [[ "$strip_libs" -eq 1 ]]; then
+    strip_static_lib "$boringssl_dir/libboringssl.a"
+    strip_static_lib "$event_dir/libevent.a"
+    strip_static_lib "$build_dir/third_party/libuv/libuv.a"
+    strip_static_lib "$build_dir/third_party/libjuice/libjuice.a"
+    strip_static_lib "$build_dir/third_party/lsquic/src/liblsquic/liblsquic.a"
+  fi
 }
 
 make_universal_libs() {
@@ -228,14 +244,6 @@ make_universal_libs() {
     cp "${inputs[0]}" "$out"
   else
     lipo -output "$out" -create "${inputs[@]}"
-  fi
-}
-
-strip_static_lib() {
-  local lib="$1"
-  if [[ -f "$lib" ]]; then
-    green_echo "Stripping $lib"
-    xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
   fi
 }
 
@@ -367,22 +375,6 @@ make_universal_libs "$LIBLSQUIC_SIMULATOR_UNIVERSAL" \
 
 make_universal_libs "$LIBEVENT_SIMULATOR_UNIVERSAL" \
   "$LIBEVENT_SIMULATOR_ARM64" "$LIBEVENT_SIMULATOR_X86_64"
-
-# Strip final libs
-if [[ "$strip_libs" -eq 1 ]]; then
-  echo ""
-  green_echo "Strip final libs ..."
-  strip_static_lib "$BORINGSSL_IPHONEOS"
-  strip_static_lib "$BORINGSSL_SIMULATOR_UNIVERSAL"
-  strip_static_lib "$LIBJUICE_IPHONEOS"
-  strip_static_lib "$LIBJUICE_SIMULATOR_UNIVERSAL"
-  strip_static_lib "$LIBUV_IPHONEOS"
-  strip_static_lib "$LIBUV_SIMULATOR_UNIVERSAL"
-  strip_static_lib "$LIBLSQUIC_IPHONEOS"
-  strip_static_lib "$LIBLSQUIC_SIMULATOR_UNIVERSAL"
-  strip_static_lib "$LIBEVENT_IPHONEOS"
-  strip_static_lib "$LIBEVENT_SIMULATOR_UNIVERSAL"
-fi
 
 echo ""
 green_echo "Create iOS xcframework ..."
