@@ -190,10 +190,10 @@ build_platform() {
   echo ""
   local targets=(
     crypto ssl
-    event_core_static event_extra_static event_pthreads_static
-    uv_a
     juice
     lsquic
+    event_core_static event_extra_static event_pthreads_static
+    uv_a
   )
 
   local extra_args=()
@@ -222,10 +222,10 @@ build_platform() {
 
   if [[ "$strip_libs" -eq 1 ]]; then
     strip_static_lib "$boringssl_dir/libboringssl.a"
-    strip_static_lib "$event_dir/libevent.a"
-    strip_static_lib "$build_dir/third_party/libuv/libuv.a"
     strip_static_lib "$build_dir/third_party/libjuice/libjuice.a"
     strip_static_lib "$build_dir/third_party/lsquic/src/liblsquic/liblsquic.a"
+    strip_static_lib "$event_dir/libevent.a"
+    strip_static_lib "$build_dir/third_party/libuv/libuv.a"
   fi
 }
 
@@ -331,15 +331,9 @@ LIBJUICE_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBJUICE_REL/libjuice.a"
 
 # liblsquic paths
 LSQUIC_REL="third_party/lsquic/src/liblsquic"
-LIBLSQUIC_IPHONEOS="$IPHONEOS_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
-LIBLSQUIC_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
-LIBLSQUIC_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LSQUIC_REL/liblsquic.a"
-
-# libuv paths
-LIBUV_REL="third_party/libuv"
-LIBUV_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBUV_REL/libuv.a"
-LIBUV_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBUV_REL/libuv.a"
-LIBUV_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBUV_REL/libuv.a"
+LSQUIC_IPHONEOS="$IPHONEOS_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
+LSQUIC_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LSQUIC_REL/liblsquic.a"
+LSQUIC_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LSQUIC_REL/liblsquic.a"
 
 # libevent paths
 LIBEVENT_REL="third_party/libevent"
@@ -347,10 +341,16 @@ LIBEVENT_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBEVENT_REL/libevent.a"
 LIBEVENT_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBEVENT_REL/libevent.a"
 LIBEVENT_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBEVENT_REL/libevent.a"
 
+# libuv paths
+LIBUV_REL="third_party/libuv"
+LIBUV_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBUV_REL/libuv.a"
+LIBUV_SIMULATOR_ARM64="$SIMULATOR_ARM64_DIR/$LIBUV_REL/libuv.a"
+LIBUV_SIMULATOR_X86_64="$SIMULATOR_X86_64_DIR/$LIBUV_REL/libuv.a"
+
 # iphonesimulator universal
 BORINGSSL_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libboringssl.a"
 LIBJUICE_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libjuice.a"
-LIBLSQUIC_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/liblsquic.a"
+LSQUIC_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/liblsquic.a"
 LIBUV_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libuv.a"
 LIBEVENT_SIMULATOR_UNIVERSAL="$BUILD_SIMULATOR_UNIVERSAL/libevent.a"
 
@@ -367,53 +367,52 @@ make_universal_libs "$BORINGSSL_SIMULATOR_UNIVERSAL" \
 make_universal_libs "$LIBJUICE_SIMULATOR_UNIVERSAL" \
   "$LIBJUICE_SIMULATOR_ARM64" "$LIBJUICE_SIMULATOR_X86_64"
 
-make_universal_libs "$LIBUV_SIMULATOR_UNIVERSAL" \
-  "$LIBUV_SIMULATOR_ARM64" "$LIBUV_SIMULATOR_X86_64"
-
-make_universal_libs "$LIBLSQUIC_SIMULATOR_UNIVERSAL" \
-  "$LIBLSQUIC_SIMULATOR_ARM64" "$LIBLSQUIC_SIMULATOR_X86_64"
+make_universal_libs "$LSQUIC_SIMULATOR_UNIVERSAL" \
+  "$LSQUIC_SIMULATOR_ARM64" "$LSQUIC_SIMULATOR_X86_64"
 
 make_universal_libs "$LIBEVENT_SIMULATOR_UNIVERSAL" \
   "$LIBEVENT_SIMULATOR_ARM64" "$LIBEVENT_SIMULATOR_X86_64"
 
+make_universal_libs "$LIBUV_SIMULATOR_UNIVERSAL" \
+  "$LIBUV_SIMULATOR_ARM64" "$LIBUV_SIMULATOR_X86_64"
+
 echo ""
 green_echo "Create iOS xcframework ..."
-THIRD_PARTY_DIR="$PROJECT_ROOT_DIR/third_party"
 
 # Note: create_xcframework will automatically skip inputs that don't exist.
 # It expects: output_path header_path [lib1 lib2 ...]
 create_xcframework "$BUILD_OUT/BoringSSL.xcframework" \
-  "$THIRD_PARTY_DIR/boringssl/include" \
+  "$PROJECT_ROOT_DIR/third_party/boringssl/include" \
   "$BORINGSSL_IPHONEOS" "$BORINGSSL_SIMULATOR_UNIVERSAL"
 
 create_xcframework "$BUILD_OUT/libjuice.xcframework" \
-  "$THIRD_PARTY_DIR/libjuice/include" \
+  "$PROJECT_ROOT_DIR/third_party/libjuice/include" \
   "$LIBJUICE_IPHONEOS" "$LIBJUICE_SIMULATOR_UNIVERSAL"
 
-create_xcframework "$BUILD_OUT/libuv.xcframework" \
-  "$THIRD_PARTY_DIR/libuv/include" \
-  "$LIBUV_IPHONEOS" "$LIBUV_SIMULATOR_UNIVERSAL"
-
 create_xcframework "$BUILD_OUT/lsquic.xcframework" \
-  "$THIRD_PARTY_DIR/lsquic/include" \
-  "$LIBLSQUIC_IPHONEOS" "$LIBLSQUIC_SIMULATOR_UNIVERSAL"
+  "$PROJECT_ROOT_DIR/third_party/lsquic/include" \
+  "$LSQUIC_IPHONEOS" "$LSQUIC_SIMULATOR_UNIVERSAL"
 
 create_xcframework "$BUILD_OUT/libevent.xcframework" \
-  "$THIRD_PARTY_DIR/libevent/include" \
+  "$PROJECT_ROOT_DIR/third_party/libevent/include" \
   "$LIBEVENT_IPHONEOS" "$LIBEVENT_SIMULATOR_UNIVERSAL"
 
+create_xcframework "$BUILD_OUT/libuv.xcframework" \
+  "$PROJECT_ROOT_DIR/third_party/libuv/include" \
+  "$LIBUV_IPHONEOS" "$LIBUV_SIMULATOR_UNIVERSAL"
+
 # Patch libevent event-config.h
-EVENT_CONFIG_REL_PATH="third_party/libevent/include/event2/event-config.h"
+LIBEVENT_CONFIG_REL_PATH="third_party/libevent/include/event2/event-config.h"
 
 LIBEVENT_IPHONEOS_SLICE_DIR="$BUILD_OUT/libevent.xcframework/ios-arm64"
 LIBEVENT_IPHONEOS_HEADERS_DIR="$LIBEVENT_IPHONEOS_SLICE_DIR/Headers"
 if [[ -d "$LIBEVENT_IPHONEOS_HEADERS_DIR" ]]; then
   find "$LIBEVENT_IPHONEOS_HEADERS_DIR" -type f ! -name "*.h" -delete
 
-  EVENT_CONFIG_IPHONEOS="$IPHONEOS_ARM64_DIR/$EVENT_CONFIG_REL_PATH"
-  if [[ -f "$EVENT_CONFIG_IPHONEOS" ]] &&
+  LIBEVENT_CONFIG_IPHONEOS="$IPHONEOS_ARM64_DIR/$LIBEVENT_CONFIG_REL_PATH"
+  if [[ -f "$LIBEVENT_CONFIG_IPHONEOS" ]] &&
     [[ -d "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/" ]]; then
-    cp -f "$EVENT_CONFIG_IPHONEOS" "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/"
+    cp -f "$LIBEVENT_CONFIG_IPHONEOS" "$LIBEVENT_IPHONEOS_HEADERS_DIR/event2/"
   fi
 fi
 
@@ -427,16 +426,16 @@ fi
 if [[ -d "${LIBEVENT_SIMULATOR_HEADERS_DIR:-}" ]]; then
   find "$LIBEVENT_SIMULATOR_HEADERS_DIR" -type f ! -name "*.h" -delete
 
-  EVENT_CONFIG_SIMULATOR=""
-  if [[ -f "$SIMULATOR_ARM64_DIR/$EVENT_CONFIG_REL_PATH" ]]; then
-    EVENT_CONFIG_SIMULATOR="$SIMULATOR_ARM64_DIR/$EVENT_CONFIG_REL_PATH"
-  elif [[ -f "$SIMULATOR_X86_64_DIR/$EVENT_CONFIG_REL_PATH" ]]; then
-    EVENT_CONFIG_SIMULATOR="$SIMULATOR_X86_64_DIR/$EVENT_CONFIG_REL_PATH"
+  LIBEVENT_CONFIG_SIMULATOR=""
+  if [[ -f "$SIMULATOR_ARM64_DIR/$LIBEVENT_CONFIG_REL_PATH" ]]; then
+    LIBEVENT_CONFIG_SIMULATOR="$SIMULATOR_ARM64_DIR/$LIBEVENT_CONFIG_REL_PATH"
+  elif [[ -f "$SIMULATOR_X86_64_DIR/$LIBEVENT_CONFIG_REL_PATH" ]]; then
+    LIBEVENT_CONFIG_SIMULATOR="$SIMULATOR_X86_64_DIR/$LIBEVENT_CONFIG_REL_PATH"
   fi
 
-  if [[ -f "$EVENT_CONFIG_SIMULATOR" ]] &&
+  if [[ -f "$LIBEVENT_CONFIG_SIMULATOR" ]] &&
     [[ -d "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/" ]]; then
-    cp -f "$EVENT_CONFIG_SIMULATOR" "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/"
+    cp -f "$LIBEVENT_CONFIG_SIMULATOR" "$LIBEVENT_SIMULATOR_HEADERS_DIR/event2/"
   fi
 fi
 

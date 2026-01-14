@@ -155,10 +155,10 @@ build_arch() {
   echo ""
   local targets=(
     crypto ssl
-    event_core_static event_extra_static event_pthreads_static
-    uv_a
     juice
     lsquic
+    event_core_static event_extra_static event_pthreads_static
+    uv_a
   )
 
   local extra_args=()
@@ -174,14 +174,20 @@ build_arch() {
 
   # Path aliases for readability
   local boringssl_dir="$build_dir/third_party/boringssl"
-  local event_dir="$build_dir/third_party/libevent"
-  local uv_dir="$build_dir/third_party/libuv"
   local juice_dir="$build_dir/third_party/libjuice"
   local lsquic_dir="$build_dir/third_party/lsquic/src/liblsquic"
+  local event_dir="$build_dir/third_party/libevent"
+  local uv_dir="$build_dir/third_party/libuv"
 
   # boringssl
   cp "$boringssl_dir/libcrypto.a" "$out_lib_dir/"
   cp "$boringssl_dir/libssl.a" "$out_lib_dir/"
+
+  # libjuice
+  cp "$juice_dir/libjuice.a" "$out_lib_dir/"
+
+  # lsquic
+  cp "$lsquic_dir/liblsquic.a" "$out_lib_dir/"
 
   # libevent
   cp "$event_dir/lib/libevent_core.a" "$out_lib_dir/"
@@ -190,12 +196,6 @@ build_arch() {
 
   # libuv
   cp "$uv_dir/libuv.a" "$out_lib_dir/"
-
-  # libjuice
-  cp "$juice_dir/libjuice.a" "$out_lib_dir/"
-
-  # lsquic
-  cp "$lsquic_dir/liblsquic.a" "$out_lib_dir/"
 
   # Strip libs
   if [[ "$strip_libs" -eq 1 ]] && [[ -x "$STRIP_TOOL" ]]; then
@@ -216,7 +216,7 @@ build_arch() {
   fi
 }
 
-for abi in "${BUILD_ABIS[@]}"; do
+for abi in "${BUILD_ABIS[@]+"${BUILD_ABIS[@]}"}"; do
   build_arch "$abi"
 done
 
@@ -227,6 +227,16 @@ THIRD_PARTY_DIR="$PROJECT_ROOT_DIR/third_party"
 green_echo "Copy boringssl headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/boringssl"
 cp -r "$THIRD_PARTY_DIR/boringssl/include/"* "$BUILD_OUT_INCLUDE/boringssl/"
+
+# libjuice
+green_echo "Copy libjuice headers ..."
+mkdir -p "$BUILD_OUT_INCLUDE/libjuice"
+cp -r "$THIRD_PARTY_DIR/libjuice/include/"* "$BUILD_OUT_INCLUDE/libjuice/"
+
+# lsquic
+green_echo "Copy lsquic headers ..."
+mkdir -p "$BUILD_OUT_INCLUDE/lsquic"
+cp -r "$THIRD_PARTY_DIR/lsquic/include/"* "$BUILD_OUT_INCLUDE/lsquic/"
 
 # libevent
 green_echo "Copy libevent headers ..."
@@ -239,16 +249,6 @@ find "$BUILD_OUT_INCLUDE/libevent" -type f ! -name "*.h" -delete
 green_echo "Copy libuv headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/libuv"
 cp -r "$THIRD_PARTY_DIR/libuv/include/"* "$BUILD_OUT_INCLUDE/libuv/"
-
-# libjuice
-green_echo "Copy libjuice headers ..."
-mkdir -p "$BUILD_OUT_INCLUDE/libjuice"
-cp -r "$THIRD_PARTY_DIR/libjuice/include/"* "$BUILD_OUT_INCLUDE/libjuice/"
-
-# lsquic
-green_echo "Copy lsquic headers ..."
-mkdir -p "$BUILD_OUT_INCLUDE/lsquic"
-cp -r "$THIRD_PARTY_DIR/lsquic/include/"* "$BUILD_OUT_INCLUDE/lsquic/"
 
 echo ""
 green_echo "Done. Artifacts in $BUILD_OUT"
