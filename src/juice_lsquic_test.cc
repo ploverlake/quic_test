@@ -18,6 +18,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 #include "cxxopts.hpp"
@@ -258,9 +259,11 @@ class Endpoint {
     api.ea_stream_if = &stream_if;
     api.ea_packets_out = packets_out;
     api.ea_packets_out_ctx = this;
-    if (!is_client_)
+    if (!is_client_) {
       api.ea_get_ssl_ctx = get_ssl_ctx;
-    api.ea_alpn = "quic-raw";
+    } else {
+      api.ea_alpn = "quic-raw";
+    }
     api.ea_stream_if_ctx = this;
     engine_ = lsquic_engine_new(is_client_ ? 0 : LSENG_SERVER, &api);
     ts_print("[LSQUIC %c] new engine=%p\n", name_, static_cast<void*>(engine_));
@@ -381,20 +384,21 @@ class Endpoint {
                             const unsigned char* in,
                             unsigned int inlen,
                             void* arg) {
-    const unsigned char* p = in;
-    while (inlen > 0) {
-      unsigned l = p[0];
-      if (l + 1 > inlen)
-        break;
-      if (l == 8 && memcmp(p + 1, "quic-raw", 8) == 0) {
-        *out = p + 1;
-        *outlen = l;
-        return SSL_TLSEXT_ERR_OK;
-      }
-      p += l + 1;
-      inlen -= l + 1;
+    static constexpr std::string_view kAlpn = "\x08quic-raw";
+
+    uint8_t* selected = nullptr;
+    uint8_t selected_len = 0;
+    int ret =
+        SSL_select_next_proto(&selected, &selected_len, in, inlen,
+                              reinterpret_cast<const uint8_t*>(kAlpn.data()),
+                              static_cast<unsigned>(kAlpn.size()));
+    if (ret != OPENSSL_NPN_NEGOTIATED) {
+      return SSL_TLSEXT_ERR_NOACK;
     }
-    return SSL_TLSEXT_ERR_NOACK;
+
+    *out = selected;
+    *outlen = selected_len;
+    return SSL_TLSEXT_ERR_OK;
   }
 
   static struct ssl_ctx_st* get_ssl_ctx(void* peer_ctx0,
