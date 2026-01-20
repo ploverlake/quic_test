@@ -259,11 +259,7 @@ class Endpoint {
     api.ea_stream_if = &stream_if;
     api.ea_packets_out = packets_out;
     api.ea_packets_out_ctx = this;
-    if (!is_client_) {
-      api.ea_get_ssl_ctx = get_ssl_ctx;
-    } else {
-      api.ea_alpn = "quic-raw";
-    }
+    api.ea_get_ssl_ctx = is_client_ ? get_client_ssl_ctx : get_server_ssl_ctx;
     api.ea_stream_if_ctx = this;
     engine_ = lsquic_engine_new(is_client_ ? 0 : LSENG_SERVER, &api);
     ts_print("[LSQUIC %c] new engine=%p\n", name_, static_cast<void*>(engine_));
@@ -377,6 +373,114 @@ class Endpoint {
     uv_async_send(&self->async_packet_);
   }
 
+  static struct ssl_ctx_st* get_server_ssl_ctx(void* peer_ctx,
+                                               const struct sockaddr* local) {
+    static SSL_CTX* server_ctx = nullptr;
+    if (server_ctx != nullptr) {
+      return server_ctx;
+    }
+
+    auto ctx = std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)>(
+        SSL_CTX_new(TLS_method()), SSL_CTX_free);
+    if (!ctx) {
+      return nullptr;
+    }
+
+    // Set the minimum and maximum protocol versions to TLS 1.3
+    SSL_CTX_set_min_proto_version(ctx.get(), TLS1_3_VERSION);
+    SSL_CTX_set_max_proto_version(ctx.get(), TLS1_3_VERSION);
+    SSL_CTX_set_default_verify_paths(ctx.get());
+
+    // Generate a self-signed certificate
+    auto cert =
+        std::unique_ptr<X509, decltype(&X509_free)>(X509_new(), X509_free);
+    if (!cert) {
+      return nullptr;
+    }
+    ASN1_INTEGER_set(X509_get_serialNumber(cert.get()), 1);
+    X509_gmtime_adj(X509_getm_notBefore(cert.get()), 0);
+    X509_gmtime_adj(X509_getm_notAfter(cert.get()), 31536000L);
+
+    // Set the subject name in the certificate
+    auto name = std::unique_ptr<X509_NAME, decltype(&X509_NAME_free)>(
+        X509_NAME_new(), X509_NAME_free);
+    if (!name) {
+      return nullptr;
+    }
+    X509_NAME_add_entry_by_txt(
+        name.get(), "CN", MBSTRING_ASC,
+        reinterpret_cast<const unsigned char*>(kSelfSignedCertCN.data()),
+        static_cast<int>(kSelfSignedCertCN.size()), -1, 0);
+    X509_set_subject_name(cert.get(), name.get());
+    X509_set_issuer_name(cert.get(), name.get());
+
+    // Generate a RSA key pair
+    auto pkey = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(
+        EVP_PKEY_new(), EVP_PKEY_free);
+    auto rsa = std::unique_ptr<RSA, decltype(&RSA_free)>(RSA_new(), RSA_free);
+    auto e = std::unique_ptr<BIGNUM, decltype(&BN_free)>(BN_new(), BN_free);
+    if (!pkey || !rsa || !e) {
+      return nullptr;
+    }
+    BN_set_word(e.get(), RSA_F4);
+    RSA_generate_key_ex(rsa.get(), 2048, e.get(), nullptr);
+    EVP_PKEY_assign_RSA(pkey.get(), rsa.release());
+
+    // Set the public key in the certificate
+    X509_set_pubkey(cert.get(), pkey.get());
+    X509_sign(cert.get(), pkey.get(), EVP_sha256());
+
+    // Set the certificate in the SSL context
+    if (SSL_CTX_use_certificate(ctx.get(), cert.get()) != 1) {
+      return nullptr;
+    }
+    if (SSL_CTX_use_PrivateKey(ctx.get(), pkey.get()) != 1) {
+      return nullptr;
+    }
+    if (SSL_CTX_check_private_key(ctx.get()) != 1) {
+      return nullptr;
+    }
+
+    // Do not verify the client certificate
+    SSL_CTX_set_verify(ctx.get(), SSL_VERIFY_NONE, nullptr);
+    SSL_CTX_set_alpn_select_cb(ctx.get(), alpn_select_cb, nullptr);
+
+    server_ctx = ctx.release();
+    return server_ctx;
+  }
+
+  static struct ssl_ctx_st* get_client_ssl_ctx(void* peer_ctx,
+                                               const struct sockaddr* local) {
+    static SSL_CTX* client_ctx = nullptr;
+    if (client_ctx != nullptr) {
+      return client_ctx;
+    }
+
+    auto ctx = std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)>(
+        SSL_CTX_new(TLS_method()), SSL_CTX_free);
+    if (!ctx) {
+      return nullptr;
+    }
+
+    // Set the minimum and maximum protocol versions to TLS 1.3
+    SSL_CTX_set_min_proto_version(ctx.get(), TLS1_3_VERSION);
+    SSL_CTX_set_max_proto_version(ctx.get(), TLS1_3_VERSION);
+    SSL_CTX_set_default_verify_paths(ctx.get());
+
+    int ret = SSL_CTX_set_alpn_protos(
+        ctx.get(), reinterpret_cast<const uint8_t*>(kAlpn.data()),
+        static_cast<unsigned>(kAlpn.size()));
+    if (ret != 0) {
+      return nullptr;
+    }
+
+    // Set the verify mode in the SSL context
+    SSL_CTX_set_verify(ctx.get(), SSL_VERIFY_PEER, verify_cb);
+
+    client_ctx = ctx.release();
+    return client_ctx;
+  }
+
   // TLS/ALPN
   static int alpn_select_cb(SSL* ssl,
                             const unsigned char** out,
@@ -384,8 +488,6 @@ class Endpoint {
                             const unsigned char* in,
                             unsigned int inlen,
                             void* arg) {
-    static constexpr std::string_view kAlpn = "\x08quic-raw";
-
     uint8_t* selected = nullptr;
     uint8_t selected_len = 0;
     int ret =
@@ -401,70 +503,36 @@ class Endpoint {
     return SSL_TLSEXT_ERR_OK;
   }
 
-  static struct ssl_ctx_st* get_ssl_ctx(void* peer_ctx0,
-                                        const struct sockaddr* local) {
-    static SSL_CTX* server_ctx = nullptr;
-
-    if (server_ctx == nullptr) {
-      server_ctx = SSL_CTX_new(TLS_method());
-      if (!server_ctx) {
-        return nullptr;
-      }
-
-      // Set the minimum and maximum protocol versions to TLS 1.3
-      SSL_CTX_set_min_proto_version(server_ctx, TLS1_3_VERSION);
-      SSL_CTX_set_max_proto_version(server_ctx, TLS1_3_VERSION);
-      SSL_CTX_set_default_verify_paths(server_ctx);
-
-      // Generate a self-signed certificate
-      auto cert =
-          std::unique_ptr<X509, decltype(&X509_free)>(X509_new(), X509_free);
-      if (!cert) {
-        return nullptr;
-      }
-      ASN1_INTEGER_set(X509_get_serialNumber(cert.get()), 1);
-      X509_gmtime_adj(X509_getm_notBefore(cert.get()), 0);
-      X509_gmtime_adj(X509_getm_notAfter(cert.get()), 31536000L);
-
-      // Set the subject name in the certificate
-      auto name = std::unique_ptr<X509_NAME, decltype(&X509_NAME_free)>(
-          X509_NAME_new(), X509_NAME_free);
-      if (!name) {
-        return nullptr;
-      }
-      X509_NAME_add_entry_by_txt(
-          name.get(), "CN", MBSTRING_ASC,
-          reinterpret_cast<const unsigned char*>("juice_lsquic_test"), -1, -1,
-          0);
-      X509_set_subject_name(cert.get(), name.get());
-      X509_set_issuer_name(cert.get(), name.get());
-
-      // Generate a RSA key pair
-      auto pkey = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(
-          EVP_PKEY_new(), EVP_PKEY_free);
-      auto rsa = std::unique_ptr<RSA, decltype(&RSA_free)>(RSA_new(), RSA_free);
-      auto e = std::unique_ptr<BIGNUM, decltype(&BN_free)>(BN_new(), BN_free);
-      if (!pkey || !rsa || !e) {
-        return nullptr;
-      }
-      BN_set_word(e.get(), RSA_F4);
-      RSA_generate_key_ex(rsa.get(), 2048, e.get(), nullptr);
-      EVP_PKEY_assign_RSA(pkey.get(), rsa.release());
-
-      // Set the public key in the certificate
-      X509_set_pubkey(cert.get(), pkey.get());
-      X509_sign(cert.get(), pkey.get(), EVP_sha256());
-
-      // Set the certificate in the SSL context
-      SSL_CTX_use_certificate(server_ctx, cert.get());
-      SSL_CTX_use_PrivateKey(server_ctx, pkey.get());
-      SSL_CTX_check_private_key(server_ctx);
-
-      // Set the verify mode in the SSL context
-      SSL_CTX_set_verify(server_ctx, SSL_VERIFY_NONE, nullptr);
-      SSL_CTX_set_alpn_select_cb(server_ctx, alpn_select_cb, nullptr);
+  static int verify_cb(int ok, X509_STORE_CTX* store_ctx) {
+    if (ok) {
+      ts_print("[TLS] verify cert ok\n");
+      return 1;
     }
-    return server_ctx;
+
+    ts_print("[TLS] trying to verify cert\n");
+
+    X509* cert = X509_STORE_CTX_get_current_cert(store_ctx);
+    if (!cert) {
+      return 0;
+    }
+
+    X509_NAME* subject_name = X509_get_subject_name(cert);
+    if (!subject_name) {
+      return 0;
+    }
+
+    char cn[256];
+    const int cn_len =
+        X509_NAME_get_text_by_NID(subject_name, NID_commonName, cn, sizeof(cn));
+    if (cn_len <= 0) {
+      return 0;
+    }
+
+    const std::string_view cn_view(cn, static_cast<size_t>(cn_len));
+    if (cn_view != kSelfSignedCertCN) {
+      ts_print("[TLS] verify cert failed, CN is %s\n", cn);
+    }
+    return cn_view == kSelfSignedCertCN ? 1 : 0;
   }
 
   // LSQUIC callbacks
@@ -686,6 +754,9 @@ class Endpoint {
       .on_close = on_close,
       .on_hsk_done = on_hsk_done,
   };
+
+  static constexpr std::string_view kAlpn = "\x08quic-raw";
+  static constexpr std::string_view kSelfSignedCertCN = "CN_quic_test";
 
   // Configuration
   char name_;
