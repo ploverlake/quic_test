@@ -413,8 +413,8 @@ class Endpoint {
     }
     X509_NAME_add_entry_by_txt(
         name.get(), "CN", MBSTRING_ASC,
-        reinterpret_cast<const unsigned char*>(kSelfSignedCertCN.data()),
-        static_cast<int>(kSelfSignedCertCN.size()), -1, 0);
+        reinterpret_cast<const unsigned char*>(kCertCN.data()),
+        static_cast<int>(kCertCN.size()), -1, 0);
     X509_set_subject_name(cert.get(), name.get());
     X509_set_issuer_name(cert.get(), name.get());
 
@@ -450,8 +450,8 @@ class Endpoint {
     if (!dns_name) {
       return nullptr;
     }
-    if (ASN1_STRING_set(dns_name.get(), kSelfSignedCertHost.data(),
-                        static_cast<int>(kSelfSignedCertHost.size())) != 1) {
+    if (ASN1_STRING_set(dns_name.get(), kCertHost.data(),
+                        static_cast<int>(kCertHost.size())) != 1) {
       return nullptr;
     }
     GENERAL_NAME_set0_value(dns_san.get(), GEN_DNS, dns_name.release());
@@ -511,8 +511,8 @@ class Endpoint {
     }
 
     X509_VERIFY_PARAM_set_hostflags(param, X509_CHECK_FLAG_NEVER_CHECK_SUBJECT);
-    int ret = X509_VERIFY_PARAM_set1_host(param, kSelfSignedCertHost.data(),
-                                          kSelfSignedCertHost.size());
+    int ret =
+        X509_VERIFY_PARAM_set1_host(param, kCertHost.data(), kCertHost.size());
     if (ret != 1) {
       return nullptr;
     }
@@ -556,20 +556,41 @@ class Endpoint {
   }
 
   static int verify_cb(int ok, X509_STORE_CTX* store_ctx) {
-    if (ok) {
-      ts_print("[TLS] verify cert ok\n");
-      return 1;
-    }
-
     const int err = X509_STORE_CTX_get_error(store_ctx);
+    const char* err_str = X509_verify_cert_error_string(err);
     const int depth = X509_STORE_CTX_get_error_depth(store_ctx);
-    ts_print("[TLS] verify cert not ok, err=%d depth=%d\n", err, depth);
 
-    const auto reject = [&](const char* reason) -> int {
-      ts_print("[TLS] verify reject: %s (err=%d depth=%d)\n", reason, err,
-               depth);
+    X509* cert = X509_STORE_CTX_get_current_cert(store_ctx);
+    X509_NAME* subject_name = cert ? X509_get_subject_name(cert) : nullptr;
+    const char* cn_print = "N/A";
+    char cn[256];
+    const int cn_len = subject_name
+                           ? X509_NAME_get_text_by_NID(
+                                 subject_name, NID_commonName, cn, sizeof(cn))
+                           : -1;
+    if (cn_len > 0 && cn_len < static_cast<int>(sizeof(cn))) {
+      cn[cn_len] = '\0';
+      cn_print = cn;
+    } else if (cn_len >= static_cast<int>(sizeof(cn))) {
+      cn_print = "<CN too long>";
+    }
+    ts_print("[TLS] verify cb: ok=%d err=%d (%s) depth=%d cn=%s\n", ok, err,
+             err_str, depth, cn_print);
+
+    const auto reject = [&](const char* fmt, ...) -> int {
+      char reason[256];
+      va_list args;
+      va_start(args, fmt);
+      vsnprintf(reason, sizeof(reason), fmt, args);
+      va_end(args);
+      ts_print("[TLS] verify reject: %s (err=%d <%s> depth=%d cn=%s)\n", reason,
+               err, err_str, depth, cn_print);
       return 0;
     };
+
+    if (ok) {
+      return 1;
+    }
 
     if (depth != 0) {
       return reject("depth != 0");
@@ -585,9 +606,24 @@ class Endpoint {
         return reject("unexpected verify error");
     }
 
-    X509* cert = X509_STORE_CTX_get_current_cert(store_ctx);
     if (!cert) {
       return reject("no current cert");
+    }
+
+    if (!subject_name) {
+      return reject("no subject name");
+    }
+
+    if (cn_len <= 0) {
+      return reject("CN missing");
+    } else if (cn_len >= static_cast<int>(sizeof(cn))) {
+      return reject("CN too long");
+    }
+
+    const std::string_view cn_view(cn, static_cast<size_t>(cn_len));
+    if (cn_view != kCertCN) {
+      return reject("CN mismatch, got=%s expected=%.*s", cn,
+                    static_cast<int>(kCertCN.size()), kCertCN.data());
     }
 
     const ASN1_TIME* not_before = X509_get0_notBefore(cert);
@@ -599,9 +635,7 @@ class Endpoint {
     const int nb = X509_cmp_current_time(not_before);
     const int na = X509_cmp_current_time(not_after);
     if (nb == 0 || na == 0 || nb > 0 || na < 0) {
-      ts_print("[TLS] verify reject: invalid time window, nb=%d na=%d\n", nb,
-               na);
-      return 0;
+      return reject("invalid time window, nb=%d na=%d", nb, na);
     }
 
     auto pubkey = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(
@@ -614,42 +648,18 @@ class Endpoint {
     const int pkey_bits = EVP_PKEY_bits(pubkey.get());
     if (pkey_type == EVP_PKEY_RSA) {
       if (pkey_bits < 2048) {
-        ts_print("[TLS] verify reject: weak RSA key, bits=%d\n", pkey_bits);
-        return 0;
+        return reject("weak RSA key, bits=%d", pkey_bits);
       }
     } else if (pkey_type == EVP_PKEY_EC) {
       if (pkey_bits < 256) {
-        ts_print("[TLS] verify reject: weak EC key, bits=%d\n", pkey_bits);
-        return 0;
+        return reject("weak EC key, bits=%d", pkey_bits);
       }
     } else {
-      ts_print("[TLS] verify reject: unsupported key type=%d bits=%d\n",
-               pkey_type, pkey_bits);
-      return 0;
+      return reject("unsupported key type=%d bits=%d", pkey_type, pkey_bits);
     }
 
     if (X509_verify(cert, pubkey.get()) != 1) {
-      return reject("self-signature verify failed");
-    }
-
-    X509_NAME* subject_name = X509_get_subject_name(cert);
-    if (!subject_name) {
-      return reject("no subject name");
-    }
-
-    char cn[256];
-    const int cn_len =
-        X509_NAME_get_text_by_NID(subject_name, NID_commonName, cn, sizeof(cn));
-    if (cn_len <= 0) {
-      return reject("CN missing");
-    }
-
-    const std::string_view cn_view(cn, static_cast<size_t>(cn_len));
-    if (cn_view != kSelfSignedCertCN) {
-      ts_print("[TLS] verify reject: CN mismatch, got=%s expected=%.*s\n", cn,
-               static_cast<int>(kSelfSignedCertCN.size()),
-               kSelfSignedCertCN.data());
-      return 0;
+      return reject("certificate signature verify failed");
     }
 
     return 1;
@@ -875,9 +885,9 @@ class Endpoint {
       .on_hsk_done = on_hsk_done,
   };
 
-  static constexpr std::string_view kAlpn = "\x08quic-raw";
-  static constexpr std::string_view kSelfSignedCertCN = "CN_quic_test";
-  static constexpr std::string_view kSelfSignedCertHost = "HOST_quic_test";
+  static constexpr std::string_view kAlpn = "\x09quic_test";
+  static constexpr std::string_view kCertCN = "CN_quic_test";
+  static constexpr std::string_view kCertHost = "HOST_quic_test";
 
   // Configuration
   char name_;
