@@ -673,8 +673,9 @@ class Endpoint {
     unsigned sent = 0;
     for (unsigned i = 0; i < n; ++i) {
       size_t total = 0;
-      for (size_t j = 0; j < spec[i].iovlen; ++j)
+      for (size_t j = 0; j < spec[i].iovlen; ++j) {
         total += spec[i].iov[j].iov_len;
+      }
       std::vector<unsigned char> buf(total);
       size_t off = 0;
       for (size_t j = 0; j < spec[i].iovlen; ++j) {
@@ -686,10 +687,11 @@ class Endpoint {
           spec[i].peer_ctx ? spec[i].peer_ctx : self->agent_);
       int r =
           juice_send(agent, reinterpret_cast<const char*>(buf.data()), total);
-      if (r == 0)
+      if (r == 0) {
         sent++;
-      else
+      } else {
         break;
+      }
     }
     return sent == 0 ? -1 : (int)sent;
   }
@@ -739,8 +741,9 @@ class Endpoint {
     Endpoint* self = static_cast<Endpoint*>(stream_if_ctx);
     stream_ctx* c = new stream_ctx{self};
     self->stream_ = s;
-    if (self->is_client_)
+    if (self->is_client_) {
       lsquic_stream_wantwrite(s, 1);
+    }
     lsquic_stream_wantread(s, 1);
     ts_print("[LSQUIC %c] new stream=%p\n", self->name_, static_cast<void*>(s));
     return reinterpret_cast<lsquic_stream_ctx_t*>(c);
@@ -794,8 +797,9 @@ class Endpoint {
   static void on_conn_closed(lsquic_conn_t* c) {
     conn_ctx* cc = reinterpret_cast<conn_ctx*>(lsquic_conn_get_ctx(c));
     if (cc) {
-      if (cc->ep)
+      if (cc->ep) {
         ts_print("[LSQUIC %c] conn closed\n", cc->ep->name_);
+      }
       delete cc;
     }
   }
@@ -803,8 +807,9 @@ class Endpoint {
   // UV callbacks
   static void async_pkt_cb(uv_async_t* handle) {
     Endpoint* self = static_cast<Endpoint*>(handle->data);
-    if (!self->engine_)
+    if (!self->engine_) {
       return;
+    }
     for (;;) {
       std::vector<unsigned char> pkt;
       {
@@ -822,26 +827,30 @@ class Endpoint {
           self->agent_, 0);
     }
     lsquic_engine_process_conns(self->engine_);
-    if (lsquic_engine_has_unsent_packets(self->engine_))
+    if (lsquic_engine_has_unsent_packets(self->engine_)) {
       lsquic_engine_send_unsent_packets(self->engine_);
+    }
   }
 
   static void engine_timer_cb(uv_timer_t* handle) {
     Endpoint* self = static_cast<Endpoint*>(handle->data);
-    if (!self->engine_)
+    if (!self->engine_) {
       return;
+    }
     lsquic_engine_process_conns(self->engine_);
-    if (lsquic_engine_has_unsent_packets(self->engine_))
+    if (lsquic_engine_has_unsent_packets(self->engine_)) {
       lsquic_engine_send_unsent_packets(self->engine_);
+    }
 
 #if USE_EARLIEST_ADV_TICK
     int diff_us;
     unsigned long next_ms = 10;
     if (lsquic_engine_earliest_adv_tick(self->engine_, &diff_us)) {
-      if (diff_us <= 0)
+      if (diff_us <= 0) {
         next_ms = 0;
-      else
+      } else {
         next_ms = (unsigned long)((diff_us + 999) / 1000);
+      }
     }
     uv_timer_start(&self->engine_timer_, engine_timer_cb, next_ms, 0);
 #endif
