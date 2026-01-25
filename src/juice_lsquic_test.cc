@@ -34,9 +34,6 @@
 
 #define USE_EARLIEST_ADV_TICK 0
 
-// Forward declarations
-class Endpoint;
-
 static void ts_print(const char* fmt, ...) {
   char msg[1024];
   va_list args;
@@ -101,13 +98,14 @@ struct msg_queue {
   bool server_ready = false;
 };
 
-struct stream_ctx {
-  Endpoint* ep;
+template <typename T>
+struct lsquic_ctx {
+  T* ep;
 };
 
-struct conn_ctx {
-  Endpoint* ep;
-};
+class Endpoint;
+using stream_ctx = lsquic_ctx<Endpoint>;
+using conn_ctx = lsquic_ctx<Endpoint>;
 
 class Endpoint {
  public:
