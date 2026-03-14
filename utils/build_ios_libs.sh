@@ -52,6 +52,7 @@ usage() {
   echo "  -v, --verbose    Enable verbose output"
   echo "  -s, --strip      Strip output libraries"
   echo "  -d, --debug      Build in Debug mode (default is Release)"
+  echo "  -n, --no-prefix  Do not use custom BoringSSL prefix"
   echo "  -h, --help       Show this help message"
   echo ""
   echo "Arguments:"
@@ -62,6 +63,7 @@ usage() {
 verbose=0
 strip_libs=0
 build_type="Release"
+no_prefix=0
 custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -77,6 +79,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     -d | --debug)
       build_type="Debug"
+      ;;
+    -n | --no-prefix)
+      no_prefix=1
       ;;
     -*)
       yellow_echo "Warning: Ignoring unknown option: $1" >&2
@@ -193,8 +198,26 @@ build_platform() {
     )
   fi
 
+  if [[ "$no_prefix" -eq 0 ]]; then
+    local prefix_symbols_dir="$PROG_DIR/boringssl_symbols_ios"
+    local prefix_symbols_file=
+    if [[ "$platform_sdk" == "iphoneos" ]]; then
+      prefix_symbols_file="$prefix_symbols_dir/boringssl_symbols_ios_arm64.txt"
+    elif [[ "$platform_sdk" == "iphonesimulator" ]]; then
+      prefix_symbols_file="$prefix_symbols_dir/boringssl_symbols_simulator_universal.txt"
+    fi
+
+    if [[ -f "$prefix_symbols_file" ]]; then
+      cmake_args+=(
+        -DCUSTOM_BORINGSSL_PREFIX=P2P
+        -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
+      )
+    fi
+  fi
+
   echo ""
   green_echo "Build $platform_name (Deployment '$custom_deployment_target') ..."
+  green_echo "cmake ${cmake_args[*]}"
   cmake "${cmake_args[@]}"
 
   echo ""
