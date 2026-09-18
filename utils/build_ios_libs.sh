@@ -10,7 +10,6 @@ BUILD_OUT="$BUILD_ROOT/xcframework"
 BUILD_INTERMEDIATES="$BUILD_ROOT/intermediates"
 BUILD_SIMULATOR_UNIVERSAL="$BUILD_INTERMEDIATES/iphonesimulator-universal"
 
-MIN_DEPLOYMENT_TARGET="11.0"
 BUILD_PLATFORMS=(
   "iphoneos-arm64"
   "iphonesimulator-arm64"
@@ -31,21 +30,6 @@ green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
 red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
 
-if [[ "$(uname -s)" != "Darwin" ]]; then
-  red_echo "Error: iOS build is only supported on macOS."
-  exit 1
-fi
-
-if [[ ! "$MIN_DEPLOYMENT_TARGET" =~ ^[0-9]+\.[0-9]+$ ]]; then
-  msg="Error: MIN_DEPLOYMENT_TARGET must be in 'xx.x' format (e.g., 11.0)."
-  msg="$msg Current value: '$MIN_DEPLOYMENT_TARGET'"
-  red_echo "$msg"
-  exit 1
-fi
-
-MIN_DEPLOYMENT_TARGET_MAJOR="${MIN_DEPLOYMENT_TARGET%.*}"
-MIN_DEPLOYMENT_TARGET_MINOR="${MIN_DEPLOYMENT_TARGET##*.}"
-
 usage() {
   echo "Usage: $PROG_NAME [options] [deployment-target]"
   echo "Options:"
@@ -57,14 +41,15 @@ usage() {
   echo ""
   echo "Arguments:"
   echo -n "  deployment-target Optional. "
-  echo "e.g., 11.0 (default: ${MIN_DEPLOYMENT_TARGET})"
+  echo "e.g., 11.0"
+  echo "  default: 11.0 (Xcode earlier than 27.0), 15.0 (Xcode 27.0 and later)"
 }
 
 verbose=0
 strip_libs=0
 build_type="Release"
 no_prefix=0
-custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
+custom_deployment_target=
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help)
@@ -93,12 +78,39 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  red_echo "Error: iOS build is only supported on macOS."
+  exit 1
+fi
+
+if ! command -v xcodebuild >/dev/null 2>&1; then
+  red_echo "Error: xcodebuild not found, please install it first"
+  exit 1
+fi
+
+if ! command -v cmake >/dev/null 2>&1; then
+  red_echo "Error: cmake not found, please install it first"
+  exit 1
+fi
+
 if [[ "$build_type" == "Debug" ]] && [[ "$strip_libs" -eq 1 ]]; then
   yellow_echo "Warning: Strip disabled because Debug build is enabled."
   strip_libs=0
 fi
 
+min_deployment_target="11.0"
+if xcode_version_output="$(xcodebuild -version 2>/dev/null)" &&
+  [[ "$xcode_version_output" =~ ^Xcode[[:space:]]+([0-9]+) ]] &&
+  [[ "${BASH_REMATCH[1]}" -ge 27 ]]; then
+  min_deployment_target="15.0"
+fi
+if [[ -z "$custom_deployment_target" ]]; then
+  custom_deployment_target="$min_deployment_target"
+fi
+
 # Validate format (xx.x or xx) and minimum version
+min_deployment_target_major="${min_deployment_target%.*}"
+min_deployment_target_minor="${min_deployment_target##*.}"
 if [[ "$custom_deployment_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
   input_major="${BASH_REMATCH[1]}"
   input_minor="${BASH_REMATCH[3]}" # Because of the nested group (\.([0-9]+))?
@@ -108,36 +120,43 @@ if [[ "$custom_deployment_target" =~ ^([0-9]+)(\.([0-9]+))?$ ]]; then
 
   # Version comparison logic
   is_valid_version=1
-  if [[ "$input_major" -lt "$MIN_DEPLOYMENT_TARGET_MAJOR" ]]; then
+  if [[ "$input_major" -lt "$min_deployment_target_major" ]]; then
     is_valid_version=0
-  elif [[ "$input_major" -eq "$MIN_DEPLOYMENT_TARGET_MAJOR" ]] &&
-    [[ "$check_minor" -lt "$MIN_DEPLOYMENT_TARGET_MINOR" ]]; then
+  elif [[ "$input_major" -eq "$min_deployment_target_major" ]] &&
+    [[ "$check_minor" -lt "$min_deployment_target_minor" ]]; then
     is_valid_version=0
   fi
 
   if [[ "$is_valid_version" -eq 0 ]]; then
     msg="Warning: Deployment target '$custom_deployment_target' is lower than"
-    msg="$msg ${MIN_DEPLOYMENT_TARGET}. Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+    msg="$msg ${min_deployment_target}. Defaulting to ${min_deployment_target}."
     yellow_echo "$msg"
-    custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
+    custom_deployment_target="$min_deployment_target"
   elif [[ -z "$input_minor" ]]; then
     custom_deployment_target="${input_major}.0"
   fi
 else
   msg="Warning: Invalid deployment target format '$custom_deployment_target'."
   msg="$msg Expected 'xx.x' or 'xx'."
-  msg="$msg Defaulting to ${MIN_DEPLOYMENT_TARGET}."
+  msg="$msg Defaulting to ${min_deployment_target}."
   yellow_echo "$msg"
-  custom_deployment_target="$MIN_DEPLOYMENT_TARGET"
+  custom_deployment_target="$min_deployment_target"
 fi
 
 # Check if CMake version is 4.0 or greater
 is_cmake_v4_or_greater=0
-cmake_version_output=$(cmake --version | head -n1)
-if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
+cmake_warning_suppression_arg=()
+cmake_version_output="$(cmake --version | head -n1)"
+if [[ "$cmake_version_output" =~ version\ ([0-9]+)\.([0-9]+) ]]; then
   cmake_major_version="${BASH_REMATCH[1]}"
+  cmake_minor_version="${BASH_REMATCH[2]}"
   if [[ "$cmake_major_version" -ge 4 ]]; then
     is_cmake_v4_or_greater=1
+    if [[ "$cmake_major_version" -gt 4 || "$cmake_minor_version" -ge 4 ]]; then
+      cmake_warning_suppression_arg=(-Wno-author)
+    else
+      cmake_warning_suppression_arg=(-Wno-dev)
+    fi
   fi
 fi
 
@@ -180,23 +199,24 @@ build_platform() {
   local platform_arch="${platform_name##*-}"
   local build_dir="$BUILD_INTERMEDIATES/$platform_name"
 
-  local cmake_args=(
-    -G Ninja
-    -S "$PROJECT_ROOT_DIR"
-    -B "$build_dir"
-    -DBUILD_IOS_LIBS=ON
-    -DCMAKE_OSX_SYSROOT="$platform_sdk"
-    -DCMAKE_OSX_ARCHITECTURES="$platform_arch"
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$custom_deployment_target"
-    -DCMAKE_BUILD_TYPE="$build_type"
-  )
-
+  local cmake_args=()
   if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
     cmake_args+=(
-      -Wno-dev
+      "${cmake_warning_suppression_arg[@]+"${cmake_warning_suppression_arg[@]}"}"
       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     )
   fi
+
+  cmake_args+=(
+    -G Ninja
+    -S "$PROJECT_ROOT_DIR"
+    -B "$build_dir"
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$custom_deployment_target"
+    -DCMAKE_OSX_ARCHITECTURES="$platform_arch"
+    -DCMAKE_OSX_SYSROOT="$platform_sdk"
+    -DCMAKE_BUILD_TYPE="$build_type"
+    -DBUILD_IOS_LIBS=ON
+  )
 
   if [[ "$no_prefix" -eq 0 ]]; then
     local prefix_symbols_dir="$PROG_DIR/boringssl_symbols_ios"

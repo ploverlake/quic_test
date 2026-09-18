@@ -9,6 +9,7 @@ BUILD_DIR="$PROJECT_ROOT_DIR/build/example"
 
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
+red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
 
 usage() {
   echo "Usage: $PROG_NAME [options]"
@@ -43,11 +44,16 @@ while [[ $# -gt 0 ]]; do
       verbose=1
       ;;
     *)
-      yellow_echo "Warning: Ignoring unknown option: $1" >&2
+      yellow_echo "Warning: Ignoring unknown option: $1"
       ;;
   esac
   shift
 done
+
+if ! command -v cmake >/dev/null 2>&1; then
+  red_echo "Error: cmake not found, please install it first"
+  exit 1
+fi
 
 green_echo "Build example ..."
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
@@ -61,29 +67,38 @@ if [[ "$clean" -eq 1 ]]; then
 fi
 mkdir -p "$BUILD_DIR"
 
+# Check if CMake version is 4.0 or greater
 is_cmake_v4_or_greater=0
-cmake_version_output=$(cmake --version | head -n1)
-if [[ "$cmake_version_output" =~ version\ ([0-9]+)\. ]]; then
+cmake_warning_suppression_arg=()
+cmake_version_output="$(cmake --version | head -n1)"
+if [[ "$cmake_version_output" =~ version\ ([0-9]+)\.([0-9]+) ]]; then
   cmake_major_version="${BASH_REMATCH[1]}"
+  cmake_minor_version="${BASH_REMATCH[2]}"
   if [[ "$cmake_major_version" -ge 4 ]]; then
     is_cmake_v4_or_greater=1
+    if [[ "$cmake_major_version" -gt 4 || "$cmake_minor_version" -ge 4 ]]; then
+      cmake_warning_suppression_arg=(-Wno-author)
+    else
+      cmake_warning_suppression_arg=(-Wno-dev)
+    fi
   fi
 fi
 
-cmake_args=(
+cmake_args=()
+if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
+  cmake_args+=(
+    "${cmake_warning_suppression_arg[@]+"${cmake_warning_suppression_arg[@]}"}"
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+  )
+fi
+
+cmake_args+=(
   -G Ninja
   -S "$PROJECT_ROOT_DIR"
   -B "$BUILD_DIR"
   -DCMAKE_BUILD_TYPE="$build_type"
   -DCUSTOM_CONFIG_ROOT="$PROJECT_ROOT_DIR/config"
 )
-
-if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
-  cmake_args+=(
-    -Wno-dev
-    -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-  )
-fi
 
 if [[ "$no_prefix" -eq 0 ]]; then
   cmake_args+=(
@@ -93,6 +108,7 @@ if [[ "$no_prefix" -eq 0 ]]; then
 fi
 
 echo ""
+green_echo "cmake ${cmake_args[*]}"
 cmake "${cmake_args[@]}"
 echo ""
 
