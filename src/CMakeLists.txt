@@ -36,6 +36,28 @@ target_link_libraries(
           Threads::Threads
 )
 
+add_executable(juice_lsquic_virtual_addr juice_lsquic_virtual_addr.cc)
+target_include_directories(
+  juice_lsquic_virtual_addr
+  PRIVATE ${CURRENT_SSL_INCLUDES}
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libuv/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libjuice/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lsquic/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+          ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/rapidyaml/src
+)
+target_link_libraries(
+  juice_lsquic_virtual_addr
+  PRIVATE ryml::ryml
+          juice
+          lsquic
+          ${CURRENT_SSL_LIB_ssl}
+          ${CURRENT_SSL_LIB_crypto}
+          uv_a
+          z
+          Threads::Threads
+)
+
 add_executable(wss_echo_server wss_echo_server.cc)
 target_include_directories(
   wss_echo_server
