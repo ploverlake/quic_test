@@ -1,0 +1,25 @@
+format:
+  # Output line-ending style: unix (LF), windows (CRLF), or auto (detect from input).
+  line_ending: unix
+
+  # Maximum rendered line width before cmakefmt wraps a call.
+  line_width: 80
+
+  # Number of spaces per indentation level when use_tabs is false.
+  tab_size: 2
+
+  # Indent with tab characters instead of spaces.
+  use_tabs: false
+
+  # Put the closing ')' on its own line when a call wraps.
+  dangle_parens: false
+
+  # Insert a space before '(' for control-flow commands like if/foreach.
+  space_before_control_paren: true
+
+  # Insert a space before '(' for function() and macro() definitions.
+  space_before_definition_paren: false
+
+markup:
+  # Enable markup-aware comment handling.
+  enable_markup: false
