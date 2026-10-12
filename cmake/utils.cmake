@@ -1,14 +1,10 @@
 # Helper function to get all targets recursively
-function (get_all_targets_recursive targets dir)
+function(get_all_targets_recursive targets dir)
   # Ensure we work with absolute paths for robustness,
   # even if relative path is passed
   get_filename_component(abs_dir "${dir}" ABSOLUTE)
 
-  get_property(
-    subdirs
-    DIRECTORY "${abs_dir}"
-    PROPERTY SUBDIRECTORIES
-  )
+  get_property(subdirs DIRECTORY "${abs_dir}" PROPERTY SUBDIRECTORIES)
 
   foreach (subdir ${subdirs})
     unset(_sub_targets)
@@ -19,17 +15,13 @@ function (get_all_targets_recursive targets dir)
   get_property(
     current_targets
     DIRECTORY "${abs_dir}"
-    PROPERTY BUILDSYSTEM_TARGETS
-  )
+    PROPERTY BUILDSYSTEM_TARGETS)
   list(APPEND ${targets} ${current_targets})
-  set(${targets}
-      ${${targets}}
-      PARENT_SCOPE
-  )
-endfunction ()
+  set(${targets} ${${targets}} PARENT_SCOPE)
+endfunction()
 
 # Helper function to add include directory to multiple targets
-function (add_include_directories_to_targets)
+function(add_include_directories_to_targets)
   cmake_parse_arguments(ARG "" "" "TARGETS;INCLUDES" ${ARGN})
 
   foreach (target_item ${ARG_TARGETS})
@@ -41,10 +33,10 @@ function (add_include_directories_to_targets)
       endif ()
     endif ()
   endforeach ()
-endfunction ()
+endfunction()
 
 # Helper function to add dependencies to multiple targets
-function (add_dependencies_to_targets)
+function(add_dependencies_to_targets)
   cmake_parse_arguments(ARG "" "" "TARGETS;DEPENDS" ${ARGN})
 
   foreach (target_item ${ARG_TARGETS})
@@ -56,4 +48,4 @@ function (add_dependencies_to_targets)
       endif ()
     endif ()
   endforeach ()
-endfunction ()
+endfunction()
