@@ -189,7 +189,7 @@ build_arch() {
     uv_a
   )
 
-  local cmake_build_args=(--parallel)
+  local cmake_build_args=(--parallel 8)
   if [[ "$verbose" -eq 1 ]]; then
     cmake_build_args+=(--verbose)
   fi

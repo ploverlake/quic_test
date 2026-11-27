@@ -138,7 +138,7 @@ targets=(
   http_client
 )
 
-cmake_build_args=(--parallel)
+cmake_build_args=(--parallel 8)
 if [[ "$verbose" -eq 1 ]]; then
   cmake_build_args+=(--verbose)
 fi
