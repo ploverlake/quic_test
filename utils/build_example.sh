@@ -84,16 +84,19 @@ if [[ "$cmake_version_output" =~ version\ ([0-9]+)\.([0-9]+) ]]; then
   fi
 fi
 
-cmake_args=()
+cmake_config_args=()
 if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
-  cmake_args+=(
-    "${cmake_warning_suppression_arg[@]+"${cmake_warning_suppression_arg[@]}"}"
+  cmake_config_args+=(
+    "${cmake_warning_suppression_arg[@]}"
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   )
 fi
 
-cmake_args+=(
-  -G Ninja
+if command -v ninja >/dev/null 2>&1; then
+  cmake_config_args+=(-G Ninja)
+fi
+
+cmake_config_args+=(
   -S "$PROJECT_ROOT_DIR"
   -B "$BUILD_DIR"
   -DCMAKE_BUILD_TYPE="$build_type"
@@ -101,15 +104,30 @@ cmake_args+=(
 )
 
 if [[ "$no_prefix" -eq 0 ]]; then
-  cmake_args+=(
-    -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST
-    -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$PROG_DIR/boringssl_symbols.txt"
+  prefix_symbols_file="$PROG_DIR/boringssl_symbols.txt"
+  if [[ -f "$prefix_symbols_file" ]]; then
+    cmake_config_args+=(
+      -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST
+      -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
+    )
+  else
+    yellow_echo "Warning: symbol file not found: '$prefix_symbols_file'"
+    yellow_echo "Warning: building without custom BoringSSL prefix"
+    cmake_config_args+=(
+      -UCUSTOM_BORINGSSL_PREFIX
+      -UCUSTOM_BORINGSSL_PREFIX_SYMBOLS
+    )
+  fi
+else
+  cmake_config_args+=(
+    -UCUSTOM_BORINGSSL_PREFIX
+    -UCUSTOM_BORINGSSL_PREFIX_SYMBOLS
   )
 fi
 
 echo ""
-green_echo "cmake ${cmake_args[*]}"
-cmake "${cmake_args[@]}"
+green_echo "cmake ${cmake_config_args[*]}"
+cmake "${cmake_config_args[@]}"
 echo ""
 
 targets=(
@@ -120,12 +138,11 @@ targets=(
   http_client
 )
 
-extra_args=()
+cmake_build_args=(--parallel)
 if [[ "$verbose" -eq 1 ]]; then
-  extra_args+=(--verbose)
+  cmake_build_args+=(--verbose)
 fi
-cmake --build "$BUILD_DIR" "${extra_args[@]+"${extra_args[@]}"}" \
-  --target "${targets[@]}"
+cmake --build "$BUILD_DIR" "${cmake_build_args[@]}" --target "${targets[@]}"
 
 echo ""
 green_echo "Done. Artifacts in $BUILD_DIR"

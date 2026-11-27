@@ -16,7 +16,6 @@ BUILD_ABIS=(
   "arm64-v8a"
   "armeabi-v7a"
   "x86_64"
-  "x86"
 )
 
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
@@ -71,9 +70,20 @@ if [[ ! -d "${ANDROID_NDK_HOME:-}" ]]; then
   exit 1
 fi
 
+android_cmake_toolchain="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+if [[ ! -f "$android_cmake_toolchain" ]]; then
+  red_echo "Error: Android toolchain not found at '$android_cmake_toolchain'"
+  exit 1
+fi
+
 if ! command -v cmake >/dev/null 2>&1; then
   red_echo "Error: cmake not found, please install it first"
   exit 1
+fi
+
+has_ninja="false"
+if command -v ninja >/dev/null 2>&1; then
+  has_ninja="true"
 fi
 
 if [[ "$build_type" == "Debug" ]] && [[ "$strip_libs" -eq 1 ]]; then
@@ -106,9 +116,11 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
 fi
 LLVM_PREBUILT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt"
 STRIP_TOOL="$LLVM_PREBUILT/$HOST_TAG/bin/llvm-strip"
-
 if [[ ! -x "$STRIP_TOOL" ]]; then
   STRIP_TOOL=$(find "$LLVM_PREBUILT" -name llvm-strip 2>/dev/null | head -n 1)
+fi
+if [[ ! -x "$STRIP_TOOL" ]]; then
+  yellow_echo "Warning: llvm-strip not found at '$LLVM_PREBUILT'"
 fi
 
 # Check if CMake version is 4.0 or greater
@@ -140,21 +152,23 @@ mkdir -p "$BUILD_OUT"
 build_arch() {
   local abi="$1"
   local build_dir="$BUILD_INTERMEDIATES/$abi"
-  local toolchain="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
 
-  local cmake_args=()
+  local cmake_config_args=()
   if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
-    cmake_args+=(
-      "${cmake_warning_suppression_arg[@]+"${cmake_warning_suppression_arg[@]}"}"
+    cmake_config_args+=(
+      "${cmake_warning_suppression_arg[@]}"
       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     )
   fi
 
-  cmake_args+=(
-    -G Ninja
+  if [[ "$has_ninja" == "true" ]]; then
+    cmake_config_args+=(-G Ninja)
+  fi
+
+  cmake_config_args+=(
     -S "$PROJECT_ROOT_DIR"
     -B "$build_dir"
-    -DCMAKE_TOOLCHAIN_FILE="$toolchain"
+    -DCMAKE_TOOLCHAIN_FILE="$android_cmake_toolchain"
     -DANDROID_PLATFORM="$custom_android_platform"
     -DANDROID_ABI="$abi"
     -DCMAKE_BUILD_TYPE="$build_type"
@@ -163,8 +177,8 @@ build_arch() {
 
   echo ""
   green_echo "Build arch '$abi' (API '$custom_android_platform') ..."
-  green_echo "cmake ${cmake_args[*]}"
-  cmake "${cmake_args[@]}"
+  green_echo "cmake ${cmake_config_args[*]}"
+  cmake "${cmake_config_args[@]}"
 
   echo ""
   local targets=(
@@ -175,12 +189,11 @@ build_arch() {
     uv_a
   )
 
-  local extra_args=()
+  local cmake_build_args=(--parallel)
   if [[ "$verbose" -eq 1 ]]; then
-    extra_args+=(--verbose)
+    cmake_build_args+=(--verbose)
   fi
-  cmake --build "$build_dir" "${extra_args[@]+"${extra_args[@]}"}" \
-    --target "${targets[@]}"
+  cmake --build "$build_dir" "${cmake_build_args[@]}" --target "${targets[@]}"
 
   # Copy libs
   local out_lib_dir="$BUILD_OUT_LIBS/$abi"
@@ -215,8 +228,10 @@ build_arch() {
   if [[ "$strip_libs" -eq 1 ]] && [[ -x "$STRIP_TOOL" ]]; then
     # Use -g (same as --strip-debug) to keep symbols needed for linking
     for lib in "$out_lib_dir"/*.a; do
-      green_echo "Stripping $lib"
-      "$STRIP_TOOL" -g "$lib"
+      green_echo "Stripping $lib ..."
+      if ! "$STRIP_TOOL" -g "$lib"; then
+        yellow_echo "Warning: strip failed for '$lib'"
+      fi
     done
   fi
 
@@ -225,8 +240,10 @@ build_arch() {
   local libevent_abi_inc="$BUILD_OUT_INCLUDE/libevent/$abi/event2"
   mkdir -p "$libevent_abi_inc"
   local event_config="$event_dir/include/event2/event-config.h"
-  if [[ -d "$libevent_abi_inc" ]] && [[ -f "$event_config" ]]; then
+  if [[ -f "$event_config" ]]; then
     cp "$event_config" "$libevent_abi_inc/"
+  else
+    yellow_echo "Warning: event-config.h not found at '$event_config'"
   fi
 }
 

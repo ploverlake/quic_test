@@ -93,6 +93,11 @@ if ! command -v cmake >/dev/null 2>&1; then
   exit 1
 fi
 
+has_ninja="false"
+if command -v ninja >/dev/null 2>&1; then
+  has_ninja="true"
+fi
+
 if [[ "$build_type" == "Debug" ]] && [[ "$strip_libs" -eq 1 ]]; then
   yellow_echo "Warning: Strip disabled because Debug build is enabled."
   strip_libs=0
@@ -188,8 +193,10 @@ merge_static_libs() {
 strip_static_lib() {
   local lib="$1"
   if [[ -f "$lib" ]]; then
-    green_echo "Stripping $lib"
-    xcrun strip -S -x "$lib" >/dev/null 2>&1 || true
+    green_echo "Stripping $lib ..."
+    if ! xcrun strip -S -x "$lib" >/dev/null; then
+      yellow_echo "Warning: strip failed for '$lib'"
+    fi
   fi
 }
 
@@ -199,16 +206,19 @@ build_platform() {
   local platform_arch="${platform_name##*-}"
   local build_dir="$BUILD_INTERMEDIATES/$platform_name"
 
-  local cmake_args=()
+  local cmake_config_args=()
   if [[ "$is_cmake_v4_or_greater" -eq 1 ]]; then
-    cmake_args+=(
-      "${cmake_warning_suppression_arg[@]+"${cmake_warning_suppression_arg[@]}"}"
+    cmake_config_args+=(
+      "${cmake_warning_suppression_arg[@]}"
       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     )
   fi
 
-  cmake_args+=(
-    -G Ninja
+  if [[ "$has_ninja" == "true" ]]; then
+    cmake_config_args+=(-G Ninja)
+  fi
+
+  cmake_config_args+=(
     -S "$PROJECT_ROOT_DIR"
     -B "$build_dir"
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$custom_deployment_target"
@@ -228,17 +238,19 @@ build_platform() {
     fi
 
     if [[ -f "$prefix_symbols_file" ]]; then
-      cmake_args+=(
+      cmake_config_args+=(
         -DCUSTOM_BORINGSSL_PREFIX=P2P
         -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
       )
+    else
+      yellow_echo "Warning: symbol file not found: '$prefix_symbols_file'"
     fi
   fi
 
   echo ""
   green_echo "Build $platform_name (Deployment '$custom_deployment_target') ..."
-  green_echo "cmake ${cmake_args[*]}"
-  cmake "${cmake_args[@]}"
+  green_echo "cmake ${cmake_config_args[*]}"
+  cmake "${cmake_config_args[@]}"
 
   echo ""
   local targets=(
@@ -249,12 +261,11 @@ build_platform() {
     uv_a
   )
 
-  local extra_args=()
+  local cmake_build_args=(--parallel)
   if [[ "$verbose" -eq 1 ]]; then
-    extra_args+=(--verbose)
+    cmake_build_args+=(--verbose)
   fi
-  cmake --build "$build_dir" "${extra_args[@]+"${extra_args[@]}"}" \
-    --target "${targets[@]}"
+  cmake --build "$build_dir" "${cmake_build_args[@]}" --target "${targets[@]}"
 
   # Path aliases for readability
   local boringssl_dir="$build_dir/third_party/boringssl"

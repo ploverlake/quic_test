@@ -182,6 +182,6 @@ Builds Android static libraries for project dependencies.
 - **Usage**: `./utils/build_android_libs.sh [options] [android-platform]`
 - **Tip**: Run with `--help` to see all available options.
 - **Features**:
-  - Builds for multiple ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`.
+  - Builds for multiple ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
   - Default API Level: `31` (Android 12).
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
