@@ -26,6 +26,8 @@ BUILD_LIBS_INFO=(
   "libuv,third_party/libuv,include,libuv.a"
 )
 
+CUSTOM_BORINGSSL_PREFIX="P2P"
+
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
 red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
@@ -239,7 +241,7 @@ build_platform() {
 
     if [[ -f "$prefix_symbols_file" ]]; then
       cmake_config_args+=(
-        -DCUSTOM_BORINGSSL_PREFIX=P2P
+        -DCUSTOM_BORINGSSL_PREFIX="$CUSTOM_BORINGSSL_PREFIX"
         -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
       )
     else
