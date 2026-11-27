@@ -148,6 +148,30 @@ if (CUSTOM_BORINGSSL_PREFIX_ENABLED)
        ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include)
 endif ()
 
+if (APPLE AND NOT BUILD_IOS_LIBS)
+  # On macOS, clang implicitly adds -lc++ when linking C++ targets, while
+  # lsquic also appends -lstdc++ explicitly (ld maps it to libc++ on Darwin),
+  # which triggers "ignoring duplicate libraries: '-lc++'" warnings.
+  # Remove the redundant -lstdc++ here.
+  get_all_targets_recursive(LSQUIC_TARGETS third_party/lsquic)
+  foreach (lsquic_target ${LSQUIC_TARGETS})
+    get_property(
+      has_link_libs
+      TARGET ${lsquic_target}
+      PROPERTY LINK_LIBRARIES
+      SET)
+    if (has_link_libs)
+      get_target_property(lsquic_link_libs ${lsquic_target} LINK_LIBRARIES)
+      if (lsquic_link_libs MATCHES "-lstdc\\+\\+")
+        list(REMOVE_ITEM lsquic_link_libs "-lstdc++")
+        set_target_properties(
+          ${lsquic_target}
+          PROPERTIES LINK_LIBRARIES "${lsquic_link_libs}")
+      endif ()
+    endif ()
+  endforeach ()
+endif ()
+
 if (NOT BUILD_IOS_LIBS AND NOT BUILD_ANDROID_LIBS)
   add_subdirectory(third_party/rapidyaml EXCLUDE_FROM_ALL)
 
