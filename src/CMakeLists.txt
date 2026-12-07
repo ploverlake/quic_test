@@ -9,9 +9,9 @@ add_compile_definitions(
   _WEBSOCKETPP_NO_EXCEPTIONS_
   RYML_USE_ASSERT=0)
 
-if (CUSTOM_CONFIG_ROOT)
+if(CUSTOM_CONFIG_ROOT)
   add_compile_definitions(CONFIG_ROOT="${CUSTOM_CONFIG_ROOT}")
-endif ()
+endif()
 
 add_executable(juice_lsquic_test juice_lsquic_test.cc)
 target_include_directories(

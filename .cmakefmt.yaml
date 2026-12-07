@@ -14,11 +14,11 @@ format:
   # Put the closing ')' on its own line when a call wraps.
   dangle_parens: false
 
-  # Insert a space before '(' for control-flow commands like if/foreach.
-  space_before_control_paren: true
+  # Insert a space before '(' for structural commands (if/foreach/function/macro...).
+  separate_ctrl_name_with_space: false
 
-  # Insert a space before '(' for function() and macro() definitions.
-  space_before_definition_paren: false
+  # Insert a space before '(' for ordinary commands and custom function calls.
+  separate_fn_name_with_space: false
 
 markup:
   # Enable markup-aware comment handling.
