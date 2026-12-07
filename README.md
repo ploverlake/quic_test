@@ -107,7 +107,7 @@ Type a line and press Enter to see echo.
   $ ./build/example/src/pjnath_demo
   ```
 
-- The demo creates two UDP transports bound to different local ports, gets their `mapped=` via STUN, then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
+The demo creates two UDP transports bound to different local ports, and each gets its `mapped=` address via STUN. Then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
 
 ## BoringSSL Symbol Prefixing
 
@@ -142,8 +142,8 @@ Steps:
    ```bash
    $ cmake -G Ninja -S . -B build \
        -DCMAKE_BUILD_TYPE=Release \
-       -DBORINGSSL_PREFIX=MYBSSL_ \
-       -DBORINGSSL_PREFIX_SYMBOLS="/path/to/boringssl_symbols.txt"
+       -DCUSTOM_BORINGSSL_PREFIX=MYBSSL \
+       -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="/path/to/boringssl_symbols.txt"
    $ ninja -C build ssl crypto
    ```
 
@@ -174,6 +174,18 @@ Builds iOS static libraries for project dependencies.
   - Builds `iphoneos` (arm64) and `iphonesimulator` (arm64, x86_64) architectures.
   - Default deployment target: `11.0`.
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
+
+> [!IMPORTANT]
+> **BoringSSL symbol prefixing is opt-in for this script.** Enable it with
+> `-p <name>`, `--prefix <name>`, or `--prefix=<name>`; the name must be a C
+> identifier such as `P2P` or `MYBSSL`. Without `--prefix`, BoringSSL keeps its
+> default symbol names and no prefix headers are generated. Background:
+> [BoringSSL Symbol Prefixing](#boringssl-symbol-prefixing).
+
+```bash
+$ ./utils/build_ios_libs.sh -p MYBSSL        # prefix BoringSSL symbols with MYBSSL
+$ ./utils/build_ios_libs.sh -p P2P 12.0      # ... and target iOS 12.0
+```
 
 ### `utils/build_android_libs.sh`
 

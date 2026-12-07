@@ -26,8 +26,6 @@ BUILD_LIBS_INFO=(
   "libuv,third_party/libuv,include,libuv.a"
 )
 
-CUSTOM_BORINGSSL_PREFIX="P2P"
-
 green_echo() { printf "\033[32m%s\033[0m\n" "$1"; }
 yellow_echo() { printf "\033[33m%s\033[0m\n" "$1"; }
 red_echo() { printf "\033[31m%s\033[0m\n" "$1"; }
@@ -38,7 +36,8 @@ usage() {
   echo "  -v, --verbose    Enable verbose output"
   echo "  -s, --strip      Strip output libraries"
   echo "  -d, --debug      Build in Debug mode (default is Release)"
-  echo "  -n, --no-prefix  Do not use custom BoringSSL prefix"
+  echo "  -p, --prefix N   Use custom BoringSSL symbol prefix N."
+  echo "                   Also accepts --prefix=N (default: none)"
   echo "  -h, --help       Show this help message"
   echo ""
   echo "Arguments:"
@@ -47,10 +46,27 @@ usage() {
   echo "  default: 11.0 (Xcode earlier than 27.0), 15.0 (Xcode 27.0 and later)"
 }
 
+# Validate the value of -p/--prefix and store it. The prefix ends up pasted
+# into BoringSSL's own macros, so it must be a C identifier.
+set_boringssl_prefix() {
+  local value="$1"
+  if [[ -z "$value" ]]; then
+    red_echo "Error: Option '--prefix' requires a non-empty value." >&2
+    exit 1
+  fi
+  if [[ ! "$value" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    msg="Error: Invalid BoringSSL prefix '$value'."
+    msg="$msg Expected a C identifier, e.g., 'P2P'."
+    red_echo "$msg" >&2
+    exit 1
+  fi
+  custom_boringssl_prefix="$value"
+}
+
 verbose=0
 strip_libs=0
 build_type="Release"
-no_prefix=0
+custom_boringssl_prefix=
 custom_deployment_target=
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -67,8 +83,16 @@ while [[ $# -gt 0 ]]; do
     -d | --debug)
       build_type="Debug"
       ;;
-    -n | --no-prefix)
-      no_prefix=1
+    -p | --prefix)
+      if [[ $# -lt 2 ]]; then
+        red_echo "Error: Option '$1' requires an argument." >&2
+        exit 1
+      fi
+      set_boringssl_prefix "$2"
+      shift
+      ;;
+    --prefix=*)
+      set_boringssl_prefix "${1#*=}"
       ;;
     -*)
       yellow_echo "Warning: Ignoring unknown option: $1" >&2
@@ -171,6 +195,7 @@ green_echo "Build iOS XCFramework ..."
 green_echo "PROJECT_ROOT_DIR: $PROJECT_ROOT_DIR"
 green_echo "DEPLOYMENT_TARGET: $custom_deployment_target"
 green_echo "BUILD_OUT: $BUILD_OUT"
+green_echo "BORINGSSL_PREFIX: ${custom_boringssl_prefix:-(none)}"
 
 cd "$PROJECT_ROOT_DIR"
 rm -rf "$BUILD_ROOT"
@@ -230,7 +255,7 @@ build_platform() {
     -DBUILD_IOS_LIBS=ON
   )
 
-  if [[ "$no_prefix" -eq 0 ]]; then
+  if [[ -n "$custom_boringssl_prefix" ]]; then
     local prefix_symbols_dir="$PROG_DIR/boringssl_symbols_ios"
     local prefix_symbols_file=
     if [[ "$platform_sdk" == "iphoneos" ]]; then
@@ -241,7 +266,7 @@ build_platform() {
 
     if [[ -f "$prefix_symbols_file" ]]; then
       cmake_config_args+=(
-        -DCUSTOM_BORINGSSL_PREFIX="$CUSTOM_BORINGSSL_PREFIX"
+        -DCUSTOM_BORINGSSL_PREFIX="$custom_boringssl_prefix"
         -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
       )
     else
@@ -540,7 +565,7 @@ for lib_info in "${BUILD_LIBS_INFO[@]+"${BUILD_LIBS_INFO[@]}"}"; do
 done
 
 # Patch boringssl prefix include
-if [[ "$no_prefix" -eq 0 ]]; then
+if [[ -n "$custom_boringssl_prefix" ]]; then
   patch_boringssl_prefix_include
 fi
 
