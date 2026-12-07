@@ -257,29 +257,29 @@ THIRD_PARTY_DIR="$PROJECT_ROOT_DIR/third_party"
 # boringssl
 green_echo "Copy boringssl headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/boringssl"
-cp -r "$THIRD_PARTY_DIR/boringssl/include/"* "$BUILD_OUT_INCLUDE/boringssl/"
+cp -R "$THIRD_PARTY_DIR/boringssl/include/"* "$BUILD_OUT_INCLUDE/boringssl/"
 
 # libjuice
 green_echo "Copy libjuice headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/libjuice"
-cp -r "$THIRD_PARTY_DIR/libjuice/include/"* "$BUILD_OUT_INCLUDE/libjuice/"
+cp -R "$THIRD_PARTY_DIR/libjuice/include/"* "$BUILD_OUT_INCLUDE/libjuice/"
 
 # lsquic
 green_echo "Copy lsquic headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/lsquic"
-cp -r "$THIRD_PARTY_DIR/lsquic/include/"* "$BUILD_OUT_INCLUDE/lsquic/"
+cp -R "$THIRD_PARTY_DIR/lsquic/include/"* "$BUILD_OUT_INCLUDE/lsquic/"
 
 # libevent
 green_echo "Copy libevent headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/libevent"
-cp -r "$THIRD_PARTY_DIR/libevent/include/"* "$BUILD_OUT_INCLUDE/libevent/"
+cp -R "$THIRD_PARTY_DIR/libevent/include/"* "$BUILD_OUT_INCLUDE/libevent/"
 # Remove non-header files (e.g., include.am)
 find "$BUILD_OUT_INCLUDE/libevent" -type f ! -name "*.h" -delete
 
 # libuv
 green_echo "Copy libuv headers ..."
 mkdir -p "$BUILD_OUT_INCLUDE/libuv"
-cp -r "$THIRD_PARTY_DIR/libuv/include/"* "$BUILD_OUT_INCLUDE/libuv/"
+cp -R "$THIRD_PARTY_DIR/libuv/include/"* "$BUILD_OUT_INCLUDE/libuv/"
 
 echo ""
 green_echo "Done. Artifacts in $BUILD_OUT"
