@@ -1,11 +1,11 @@
 # Usage: https://pre-commit.com/#intro
 # Supported hooks: https://pre-commit.com/hooks.html
 
+minimum_pre_commit_version: 4.0.0
 exclude: |
   (?x)^(
     third_party/
   )
-
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -16,6 +16,7 @@ repos:
       - id: check-added-large-files
       - id: check-case-conflict
       - id: check-merge-conflict
+      - id: mixed-line-ending
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v23.1.5
     hooks:
@@ -25,11 +26,14 @@ repos:
     rev: v2.4.0
     hooks:
       - id: cmakefmt-fix
+        name: cmakefmt
   - repo: https://github.com/jumanjihouse/pre-commit-hooks
     rev: 3.0.0
     hooks:
       - id: shfmt
+        name: shfmt
       - id: shellcheck
+        name: shellcheck
   - repo: https://github.com/google/yamlfmt
     rev: v0.21.0
     hooks:
@@ -43,11 +47,9 @@ repos:
     hooks:
       - id: isort
   - repo: https://github.com/PyCQA/pylint
-    rev: v4.2.0b1
+    rev: v4.2.0
     hooks:
       - id: pylint
-        additional_dependencies:
-          - git+https://github.com/uqfoundation/dill.git@master
   - repo: https://github.com/PyCQA/flake8
     rev: 7.5.0
     hooks:
