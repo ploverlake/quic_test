@@ -190,19 +190,11 @@ set(CURRENT_SSL_INCLUDES ${BORINGSSL_INCLUDE})
 set(CURRENT_SSL_LIB_ssl ${BORINGSSL_LIB_ssl})
 set(CURRENT_SSL_LIB_crypto ${BORINGSSL_LIB_crypto})
 
-if(CUSTOM_BORINGSSL_PREFIX AND CUSTOM_BORINGSSL_PREFIX_SYMBOLS)
+if(CUSTOM_BORINGSSL_PREFIX)
   message(STATUS "Use custom boringssl prefix: ${CUSTOM_BORINGSSL_PREFIX}")
-  set(CUSTOM_BORINGSSL_PREFIX_ENABLED TRUE)
   set(BORINGSSL_PREFIX ${CUSTOM_BORINGSSL_PREFIX})
-  set(BORINGSSL_PREFIX_SYMBOLS ${CUSTOM_BORINGSSL_PREFIX_SYMBOLS})
+  # Consumers (lsquic, src, ...) must see the prefixed names in headers
   add_compile_definitions(BORINGSSL_PREFIX=${BORINGSSL_PREFIX})
-
-  # Do NOT include this directory globally because BoringSSL's internal
-  # build will add it for its own targets (crypto/ssl), and we want to
-  # avoid polluting the global include path unless necessary.
-  # include_directories(
-  #   ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include
-  # )
 endif()
 
 add_subdirectory(third_party/boringssl EXCLUDE_FROM_ALL)
@@ -210,15 +202,6 @@ add_subdirectory(third_party/libevent EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/libuv EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/libjuice EXCLUDE_FROM_ALL)
 add_subdirectory(third_party/lsquic EXCLUDE_FROM_ALL)
-
-if(CUSTOM_BORINGSSL_PREFIX_ENABLED)
-  get_all_targets_recursive(LSQUIC_TARGETS third_party/lsquic)
-  add_dependencies_to_targets(TARGETS ${LSQUIC_TARGETS} DEPENDS boringssl_prefix_symbols)
-  add_include_directories_to_targets(
-    TARGETS ${LSQUIC_TARGETS} INCLUDES
-    ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include)
-  list(APPEND CURRENT_SSL_INCLUDES ${CMAKE_BINARY_DIR}/third_party/boringssl/symbol_prefix_include)
-endif()
 
 if(APPLE AND NOT BUILD_IOS_LIBS)
   # On macOS, clang implicitly adds -lc++ when linking C++ targets, while

@@ -1,6 +1,6 @@
 # quic_test
 
-A local NAT traversal and QUIC test workspace. It builds a simple test app that performs UDP hole punching and then exchanges data over QUIC.
+A local NAT traversal and QUIC test workspace. Perform UDP hole punching and then exchanges data over QUIC.
 
 ## Prerequisites
 
@@ -10,9 +10,6 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 - g++/clang++ (g++ ≥ 12 or clang++ ≥ 15, must support C++20)
   - Debian/Ubuntu: `sudo apt install build-essential`
   - macOS: `Xcode` (latest)
-- Go (Required for BoringSSL symbol prefixing)
-  - Debian/Ubuntu: `sudo apt install golang`
-  - macOS: `brew install go`
 - Perl (Required for BoringSSL)
   - Debian/Ubuntu: `sudo apt install perl`
   - macOS: Pre-installed or `brew install perl`
@@ -31,14 +28,17 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 
 All dependencies are under `third_party/`. See [third_party/README.md](third_party/README.md).
 
-### Targets
+### Examples
 
-- `src/juice_lsquic_test.cc` NAT hole‑punch (libjuice) + QUIC (LSQUIC) over libuv; client and server run in one process
-- `src/juice_lsquic_virtual_addr.cc` Same flow as `juice_lsquic_test`, but each endpoint is assigned a virtual address (`make_virtual_address`) for its local and peer address
-- `src/ws_echo_server.cc` WebSocket echo server (ws, CLI-configured port, required)
-- `src/ws_echo_client.cc` WebSocket echo client (ws)
-- `src/wss_echo_server.cc` WebSocket echo server (wss, CLI-configured port, required)
-- `src/wss_echo_client.cc` WebSocket echo client (wss)
+All examples are under `src/`.
+
+- `juice_lsquic_test.cc` NAT hole‑punch (libjuice) + QUIC (LSQUIC) over libuv; client and server run in one process
+- `juice_lsquic_virtual_addr.cc` Same flow as `juice_lsquic_test`, but each endpoint is assigned a virtual address (`make_virtual_address`) for its local and peer address
+- `pjnath_demo.cc` ICE (host/srflx candidates via a public STUN server) negotiation between two peers in one process with libpjnath
+- `ws_echo_server.cc` WebSocket echo server (ws, CLI-configured port, required)
+- `ws_echo_client.cc` WebSocket echo client (ws)
+- `wss_echo_server.cc` WebSocket echo server (wss, CLI-configured port, required)
+- `wss_echo_client.cc` WebSocket echo client (wss)
 
 ## Configure & Build
 
@@ -49,7 +49,7 @@ $ cmake --build build/example -j 8
 
 `CUSTOM_CONFIG_ROOT` points to the directory holding `config.yaml`. `juice_lsquic_test` and `juice_lsquic_virtual_addr` read `stun_server.host` and `stun_server.port` from it.
 
-Alternatively, `./utils/build_example.sh` configures and builds the same directory (Debug by default, with the BoringSSL symbol prefix applied). See [Utils Scripts](#utils-scripts).
+Alternatively, `./utils/build_example.sh` configures and builds the same directory. See [Utils Scripts](#utils-scripts).
 
 ### WebSocket Echo
 
@@ -102,77 +102,38 @@ $ ./build/example/third_party/lsquic/bin/echo_client \
 
 Type a line and press Enter to see echo.
 
-## PJNATH Demo
-
-- Minimal standalone `pjnath` demo that simulates two peers in one process and runs ICE between them to attempt local hairpin punching.
-- Usage:
-
-  ```bash
-  $ ./build/example/src/pjnath_demo
-  ```
-
-The demo creates two ICE transports bound to local ports `50000` and `50001`, each using the hard-coded STUN server `stun.l.google.com:19302`. Each peer prints its candidates (`local-cand`, `new-cand`), then the two peers exchange candidates and start ICE negotiation. After a peer's negotiation succeeds, it prints `nominated local=... remote=...` and sends a `ping` to the nominated remote address. If the LAN/NAT supports hairpin, both sides receive the packets and print `[rx] from=... data=ping`. The demo exits when either peer finishes negotiation or after 30 seconds.
-
 ## BoringSSL Symbol Prefixing
-
-Purpose:
 
 Add a custom prefix to BoringSSL symbols to avoid conflicts when linking with other OpenSSL/BoringSSL.
 
-Requirements:
+Pass the prefix through the `CUSTOM_BORINGSSL_PREFIX` CMake variable; it is forwarded to BoringSSL's own `BORINGSSL_PREFIX` variable and defined for every target in this project.
 
-- Recent Go toolchain
-- Use BoringSSL’s `util/read_symbols.go` to generate the symbol list
-
-Steps:
-
-1. Build BoringSSL once without prefixing to produce `.a` files
-
-   ```bash
-   $ cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release
-   $ ninja -C build ssl crypto
-   ```
-
-2. Generate the symbol list from the static libraries
-
-   ```bash
-   $ cd third_party/boringssl
-   $ go run util/read_symbols.go -out build/boringssl_symbols.txt \
-       /path/to/libcrypto.a /path/to/libssl.a
-   ```
-
-3. Reconfigure with prefixing enabled and rebuild
-
-   ```bash
-   $ cmake -G Ninja -S . -B build \
-       -DCMAKE_BUILD_TYPE=Release \
-       -DCUSTOM_BORINGSSL_PREFIX=MYBSSL \
-       -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="/path/to/boringssl_symbols.txt"
-   $ ninja -C build ssl crypto
-   ```
+```bash
+$ cmake -G Ninja -S . -B build -DCUSTOM_BORINGSSL_PREFIX=MYBSSL
+$ ninja -C build ssl crypto
+```
 
 Notes:
 
-- The symbols file is one symbol per line; everything from `#` to the end of a line is treated as a comment and ignored.
-- You can include multiple `.a` paths (e.g., different architectures); the tool de‑duplicates symbols.
-- Prefixing is experimental in BoringSSL and may change across versions.
+- The prefix must be a C identifier, e.g. `MYBSSL`.
+- All BoringSSL symbols are prefixed, and the prefix mapping headers are shipped with BoringSSL.
 
 ## Utils Scripts
 
 Helper scripts are located in `utils/`.
 
-### `utils/build_example.sh`
+### `build_example.sh`
 
 Builds the example project
 
-- **Usage**: `./utils/build_example.sh [options]`
+- **Usage**: `build_example.sh [options]`
 - **Tip**: Run with `--help` to see all available options.
 
-### `utils/build_ios_libs.sh`
+### `build_ios_libs.sh`
 
 Builds iOS static libraries for project dependencies.
 
-- **Usage**: `./utils/build_ios_libs.sh [options] [deployment-target]`
+- **Usage**: `build_ios_libs.sh [options] [deployment-target]`
 - **Tip**: Run with `--help` to see all available options.
 - **Features**:
   - Builds `iphoneos` (arm64) and `iphonesimulator` (arm64, x86_64) architectures.
@@ -183,7 +144,7 @@ Builds iOS static libraries for project dependencies.
 > **BoringSSL symbol prefixing is opt-in for this script.** Enable it with
 > `-p <name>`, `--prefix <name>`, or `--prefix=<name>`; the name must be a C
 > identifier such as `P2P` or `MYBSSL`. Without `--prefix`, BoringSSL keeps its
-> default symbol names and no prefix headers are generated. Background:
+> default symbol names. Background:
 > [BoringSSL Symbol Prefixing](#boringssl-symbol-prefixing).
 
 ```bash
@@ -191,11 +152,11 @@ $ ./utils/build_ios_libs.sh -p MYBSSL        # prefix BoringSSL symbols with MYB
 $ ./utils/build_ios_libs.sh -p P2P 12.0      # ... and target iOS 12.0
 ```
 
-### `utils/build_android_libs.sh`
+### `build_android_libs.sh`
 
 Builds Android static libraries for project dependencies.
 
-- **Usage**: `./utils/build_android_libs.sh [options] [android-platform]`
+- **Usage**: `build_android_libs.sh [options] [android-platform]`
 - **Tip**: Run with `--help` to see all available options.
 - **Features**:
   - Builds for multiple ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
@@ -203,83 +164,9 @@ Builds Android static libraries for project dependencies.
   - Requires Android NDK ≥ r27d, located via `ANDROID_NDK_HOME`.
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
 
-### `utils/update_deps.py`
+### `update_deps.py`
 
-Updates every library under `third_party/` to the latest release tag, then syncs the recorded versions in [third_party/README.md](third_party/README.md). `websocketpp` follows the `develop` branch instead.
+Updates all dependencies under `third_party/` to the latest release tag, then syncs the recorded versions in [third_party/README.md](third_party/README.md). `websocketpp` follows the `develop` branch instead.
 
-- **Usage**: `./utils/update_deps.py [options]`
+- **Usage**: `update_deps.py [options]`
 - **Tip**: Run with `--help` to see all available options. Use `--dry-run` to list the targets without changing anything.
-
-### `utils/gen_boringssl_symbols.py`
-
-Generates the BoringSSL exported-symbol list from one or more BoringSSL static libraries, using BoringSSL's `util/read_symbols.go`.
-
-- **Usage**: `./utils/gen_boringssl_symbols.py -o <output_file> <archive_file> [archive_file ...]`
-- **Tip**: Run with `--help` to see all available options.
-
-Before generating the symbol list:
-
-- Build first so that `libcrypto.a` and `libssl.a` exist. The build scripts in `utils/` can be used (see above).
-- The build must be in **Release** mode.
-- The build must not add a prefix to BoringSSL symbols:
-  - `build_example.sh` applies a prefix by default; pass `--no-prefix` to disable it.
-
-    ```bash
-    $ cd /path/to/quic_test
-
-    # Disable prefixing and enable release mode
-    $ ./utils/build_example.sh --no-prefix --release
-    ```
-
-  - `build_ios_libs.sh` does not add a prefix unless `--prefix` is given.
-
-    ```bash
-    $ cd /path/to/quic_test
-
-    # Default release mode and no prefixing
-    $ ./utils/build_ios_libs.sh
-    ```
-
-Examples:
-
-```bash
-$ cd /path/to/quic_test
-
-# Generate symbols for example project
-$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols.txt \
-    build/example/third_party/boringssl/libcrypto.a \
-    build/example/third_party/boringssl/libssl.a
-
-# Generate symbols for iOS arm64
-$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_ios_arm64.txt \
-    build/ios/intermediates/iphoneos-arm64/third_party/boringssl/libcrypto.a \
-    build/ios/intermediates/iphoneos-arm64/third_party/boringssl/libssl.a
-
-# Generate symbols for iOS simulator arm64
-$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_simulator_arm64.txt \
-    build/ios/intermediates/iphonesimulator-arm64/third_party/boringssl/libcrypto.a \
-    build/ios/intermediates/iphonesimulator-arm64/third_party/boringssl/libssl.a
-
-# Generate symbols for iOS simulator x86_64
-$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_simulator_x86_64.txt \
-    build/ios/intermediates/iphonesimulator-x86_64/third_party/boringssl/libcrypto.a \
-    build/ios/intermediates/iphonesimulator-x86_64/third_party/boringssl/libssl.a
-```
-
-### `utils/merge_symbols.py`
-
-Merges one or more exported-symbol files into a single file. Duplicate lines are removed, and the output is sorted.
-
-- **Usage**: `./utils/merge_symbols.py -o <output_file> <input_file> [input_file ...]`
-- **Tip**: Run with `--help` to see all available options.
-
-Example:
-
-```bash
-$ cd /path/to/quic_test
-
-# Merge simulator symbols
-$ ./utils/merge_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_simulator_universal.txt \
-    utils/boringssl_symbols_ios/boringssl_symbols_simulator_arm64.txt \
-    utils/boringssl_symbols_ios/boringssl_symbols_simulator_x86_64.txt
-```

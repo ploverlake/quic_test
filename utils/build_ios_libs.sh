@@ -256,22 +256,7 @@ build_platform() {
   )
 
   if [[ -n "$custom_boringssl_prefix" ]]; then
-    local prefix_symbols_dir="$PROG_DIR/boringssl_symbols_ios"
-    local prefix_symbols_file=
-    if [[ "$platform_sdk" == "iphoneos" ]]; then
-      prefix_symbols_file="$prefix_symbols_dir/boringssl_symbols_ios_arm64.txt"
-    elif [[ "$platform_sdk" == "iphonesimulator" ]]; then
-      prefix_symbols_file="$prefix_symbols_dir/boringssl_symbols_simulator_universal.txt"
-    fi
-
-    if [[ -f "$prefix_symbols_file" ]]; then
-      cmake_config_args+=(
-        -DCUSTOM_BORINGSSL_PREFIX="$custom_boringssl_prefix"
-        -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
-      )
-    else
-      yellow_echo "Warning: symbol file not found: '$prefix_symbols_file'"
-    fi
+    cmake_config_args+=(-DCUSTOM_BORINGSSL_PREFIX="$custom_boringssl_prefix")
   fi
 
   echo ""
@@ -421,58 +406,6 @@ pick_first_existing_target() {
   return 1
 }
 
-patch_boringssl_prefix_include() {
-  local boringssl_xcframework_dir="$BUILD_OUT/BoringSSL.xcframework"
-  [[ -d "$boringssl_xcframework_dir" ]] || return 0
-
-  local boringssl_rel="third_party/boringssl"
-  local boringssl_prefix_include_rel="$boringssl_rel/symbol_prefix_include"
-
-  local boringssl_iphoneos_slice="$(
-    find "$boringssl_xcframework_dir" -maxdepth 1 -type d -name "ios-*" \
-      ! -name "*simulator*" | head -n 1 || true
-  )"
-  local boringssl_simulator_slice="$(
-    find "$boringssl_xcframework_dir" -maxdepth 1 -type d -name "*simulator*" |
-      head -n 1 || true
-  )"
-
-  local boringssl_iphoneos_headers=""
-  if [[ -n "$boringssl_iphoneos_slice" ]]; then
-    boringssl_iphoneos_headers="${boringssl_iphoneos_slice%/}/Headers"
-  fi
-
-  local boringssl_simulator_headers=""
-  if [[ -n "$boringssl_simulator_slice" ]]; then
-    boringssl_simulator_headers="${boringssl_simulator_slice%/}/Headers"
-  fi
-
-  local boringssl_prefix_include_iphoneos="$(
-    pick_first_existing_target "iphoneos" \
-      "$boringssl_prefix_include_rel" || true
-  )"
-  local boringssl_prefix_include_simulator="$(
-    pick_first_existing_target "iphonesimulator" \
-      "$boringssl_prefix_include_rel" || true
-  )"
-
-  if [[ -n "$boringssl_iphoneos_headers" ]] &&
-    [[ -d "$boringssl_iphoneos_headers" ]]; then
-    if [[ -d "$boringssl_prefix_include_iphoneos" ]]; then
-      cp -Rf "$boringssl_prefix_include_iphoneos" \
-        "$boringssl_iphoneos_headers"
-    fi
-  fi
-
-  if [[ -n "$boringssl_simulator_headers" ]] &&
-    [[ -d "$boringssl_simulator_headers" ]]; then
-    if [[ -d "$boringssl_prefix_include_simulator" ]]; then
-      cp -Rf "$boringssl_prefix_include_simulator" \
-        "$boringssl_simulator_headers"
-    fi
-  fi
-}
-
 patch_libevent_event_config() {
   local libevent_xcframework_dir="$BUILD_OUT/libevent.xcframework"
   [[ -d "$libevent_xcframework_dir" ]] || return 0
@@ -563,11 +496,6 @@ for lib_info in "${BUILD_LIBS_INFO[@]+"${BUILD_LIBS_INFO[@]}"}"; do
     "$PROJECT_ROOT_DIR/$lib_rel/$include_rel" \
     "$product_iphoneos" "$product_simulator_universal"
 done
-
-# Patch boringssl prefix include
-if [[ -n "$custom_boringssl_prefix" ]]; then
-  patch_boringssl_prefix_include
-fi
 
 # Patch libevent event-config.h
 patch_libevent_event_config

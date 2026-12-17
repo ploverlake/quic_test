@@ -104,25 +104,9 @@ cmake_config_args+=(
 )
 
 if [[ "$no_prefix" -eq 0 ]]; then
-  prefix_symbols_file="$PROG_DIR/boringssl_symbols.txt"
-  if [[ -f "$prefix_symbols_file" ]]; then
-    cmake_config_args+=(
-      -DCUSTOM_BORINGSSL_PREFIX=P2P_TEST
-      -DCUSTOM_BORINGSSL_PREFIX_SYMBOLS="$prefix_symbols_file"
-    )
-  else
-    yellow_echo "Warning: symbol file not found: '$prefix_symbols_file'"
-    yellow_echo "Warning: building without custom BoringSSL prefix"
-    cmake_config_args+=(
-      -UCUSTOM_BORINGSSL_PREFIX
-      -UCUSTOM_BORINGSSL_PREFIX_SYMBOLS
-    )
-  fi
+  cmake_config_args+=(-DCUSTOM_BORINGSSL_PREFIX=P2P_TEST)
 else
-  cmake_config_args+=(
-    -UCUSTOM_BORINGSSL_PREFIX
-    -UCUSTOM_BORINGSSL_PREFIX_SYMBOLS
-  )
+  cmake_config_args+=(-UCUSTOM_BORINGSSL_PREFIX)
 fi
 
 echo ""

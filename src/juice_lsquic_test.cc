@@ -62,8 +62,6 @@ static const char* get_ver_str(enum lsquic_version ver) {
       return "Q046";
     case LSQVER_050:
       return "Q050";
-    case LSQVER_ID27:
-      return "IETF-Draft-27";
     case LSQVER_ID29:
       return "IETF-Draft-29";
     case LSQVER_I001:
