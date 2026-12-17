@@ -1,0 +1,11 @@
+[MASTER]
+disable=
+  invalid-name,
+  missing-function-docstring,
+  missing-class-docstring,
+  missing-module-docstring,
+  consider-using-f-string,
+
+[FORMAT]
+max-line-length = 80
+indent-string = '  '
