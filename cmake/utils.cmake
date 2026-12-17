@@ -1,4 +1,5 @@
-# Helper function to get all targets recursively
+include_guard(GLOBAL)
+
 function(get_all_targets_recursive targets dir)
   # Ensure we work with absolute paths for robustness,
   # even if relative path is passed
@@ -20,7 +21,6 @@ function(get_all_targets_recursive targets dir)
   set(${targets} ${${targets}} PARENT_SCOPE)
 endfunction()
 
-# Helper function to add include directory to multiple targets
 function(add_include_directories_to_targets)
   cmake_parse_arguments(ARG "" "" "TARGETS;INCLUDES" ${ARGN})
 
@@ -35,7 +35,6 @@ function(add_include_directories_to_targets)
   endforeach()
 endfunction()
 
-# Helper function to add dependencies to multiple targets
 function(add_dependencies_to_targets)
   cmake_parse_arguments(ARG "" "" "TARGETS;DEPENDS" ${ARGN})
 
@@ -48,4 +47,31 @@ function(add_dependencies_to_targets)
       endif()
     endif()
   endforeach()
+endfunction()
+
+function(check_min_ndk_version min_ndk_version)
+  if(NOT ANDROID)
+    return()
+  endif()
+
+  # CMAKE_ANDROID_NDK_VERSION is a read-only CMake variable (added in 3.20)
+  # that reports the detected Android NDK version number
+  # when cross-compiling for Android with NDK 11 or newer.
+  set(current_ndk_version ${CMAKE_ANDROID_NDK_VERSION})
+  if(NOT current_ndk_version AND ANDROID_NDK_REVISION)
+    # ANDROID_NDK_REVISION is set by the NDK toolchain file
+    # to "major.minor.build" (e.g. "27.3.13750724" for r27d).
+    set(current_ndk_version ${ANDROID_NDK_REVISION})
+  endif()
+
+  if(NOT current_ndk_version)
+    message(WARNING "Android NDK version is not detected, continue...")
+  elseif(current_ndk_version VERSION_LESS min_ndk_version)
+    message(
+      FATAL_ERROR
+        "Android NDK version '${current_ndk_version}' is too old, "
+        "minimum required is '${min_ndk_version}'.")
+  else()
+    message(STATUS "Android NDK version: ${current_ndk_version}")
+  endif()
 endfunction()

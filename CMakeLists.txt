@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.22)
 project(quic_test C CXX)
 
 # Fix CMake warning for third-party libraries (e.g. libevent)
@@ -21,6 +21,11 @@ if(BUILD_IOS_LIBS AND NOT APPLE)
   message(FATAL_ERROR "BUILD_IOS_LIBS cannot be ON on non-Darwin platform")
 endif()
 
+# Check Android NDK minimum version (require at least NDK r27d)
+if(ANDROID)
+  check_min_ndk_version(27.3)
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -28,7 +33,7 @@ if(BUILD_ANDROID_LIBS OR CMAKE_SYSTEM_NAME MATCHES "Linux")
   set(CMAKE_C_EXTENSIONS ON)
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if(BUILD_ANDROID_LIBS OR CMAKE_SYSTEM_NAME MATCHES "Linux")

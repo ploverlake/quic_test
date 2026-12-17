@@ -4,10 +4,10 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 
 ## Prerequisites
 
-- g++/clang++ (g++ ≥ 9 or clang++ ≥ 10, must support gnu++17/c++17)
+- g++/clang++ (g++ ≥ 12 or clang++ ≥ 15, must support C++20)
   - Debian/Ubuntu: `sudo apt install build-essential`
   - macOS: `Xcode` (latest)
-- CMake (≥ 3.18)
+- CMake (≥ 3.22)
   - Debian/Ubuntu: `sudo apt install cmake`
   - macOS: `brew install cmake`
 - Ninja
@@ -22,6 +22,8 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 - zlib
   - Debian/Ubuntu: `sudo apt install zlib1g-dev`
   - macOS: Pre-installed
+- Android NDK (≥ r27d, required for Android build)
+  - Set the `ANDROID_NDK_HOME` environment variable to the NDK directory
 
 ## Layout
 
@@ -196,4 +198,5 @@ Builds Android static libraries for project dependencies.
 - **Features**:
   - Builds for multiple ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
   - Default API Level: `31` (Android 12).
+  - Requires Android NDK ≥ r27d, located via `ANDROID_NDK_HOME`.
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
