@@ -29,16 +29,16 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 
 ### Dependencies
 
-- `third_party/asio/` Asio (header-only) for WebSocketpp — asio-1-32-0
-- `third_party/boringssl/` TLS for LSQUIC IETF mode — 0.20251110.0
-- `third_party/cxxopts/` cxxopts (header-only) — v3.3.1
-- `third_party/libevent/` event loop for LSQUIC demos — release-2.1.12-stable
-- `third_party/libjuice/` ICE library (UDP hole punching) — v1.7.0
-- `third_party/libuv/` cross‑platform event loop — v1.51.0
-- `third_party/lsquic/` QUIC library + demo apps — v4.3.2
-- `third_party/pjsip/` only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
-- `third_party/rapidyaml/` YAML library — v0.10.0
-- `third_party/websocketpp/` WebSocket library (header-only) — develop(b9aeec6)
+- `third_party/asio/` [Asio](https://github.com/chriskohlhoff/asio) (header-only) for WebSocketpp — asio-1-32-0
+- `third_party/boringssl/` [BoringSSL](https://github.com/google/boringssl) TLS for LSQUIC IETF mode — 0.20251110.0
+- `third_party/cxxopts/` [cxxopts](https://github.com/jarro2783/cxxopts) (header-only) — v3.3.1
+- `third_party/libevent/` [libevent](https://github.com/libevent/libevent) event loop for LSQUIC demos — release-2.1.12-stable
+- `third_party/libjuice/` [libjuice](https://github.com/paullouisageneau/libjuice) ICE library (UDP hole punching) — v1.7.0
+- `third_party/libuv/` [libuv](https://github.com/libuv/libuv) cross‑platform event loop — v1.51.0
+- `third_party/lsquic/` [LSQUIC](https://github.com/litespeedtech/lsquic) QUIC library + demo apps — v4.3.2
+- `third_party/pjsip/` [PJSIP](https://github.com/pjsip/pjproject) only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
+- `third_party/rapidyaml/` [rapidyaml](https://github.com/biojppm/rapidyaml) YAML library — v0.10.0
+- `third_party/websocketpp/` [WebSocket++](https://github.com/zaphoyd/websocketpp) WebSocket library (header-only) — develop(b9aeec6)
 
 ### Targets
 
