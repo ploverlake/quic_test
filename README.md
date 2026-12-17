@@ -4,15 +4,12 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 
 ## Prerequisites
 
-- g++/clang++ (g++ ≥ 12 or clang++ ≥ 15, must support C++20)
-  - Debian/Ubuntu: `sudo apt install build-essential`
-  - macOS: `Xcode` (latest)
 - CMake (≥ 3.22)
   - Debian/Ubuntu: `sudo apt install cmake`
   - macOS: `brew install cmake`
-- Ninja
-  - Debian/Ubuntu: `sudo apt install ninja-build`
-  - macOS: `brew install ninja`
+- g++/clang++ (g++ ≥ 12 or clang++ ≥ 15, must support C++20)
+  - Debian/Ubuntu: `sudo apt install build-essential`
+  - macOS: `Xcode` (latest)
 - Go (Required for BoringSSL symbol prefixing)
   - Debian/Ubuntu: `sudo apt install golang`
   - macOS: `brew install go`
@@ -24,36 +21,35 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
   - macOS: Pre-installed
 - Android NDK (≥ r27d, required for Android build)
   - Set the `ANDROID_NDK_HOME` environment variable to the NDK directory
+- Ninja (Optional; the build falls back to the CMake default generator when it is not installed)
+  - Debian/Ubuntu: `sudo apt install ninja-build`
+  - macOS: `brew install ninja`
 
 ## Layout
 
 ### Dependencies
 
-- `third_party/asio/` [Asio](https://github.com/chriskohlhoff/asio) (header-only) for WebSocketpp — asio-1-32-0
-- `third_party/boringssl/` [BoringSSL](https://github.com/google/boringssl) TLS for LSQUIC IETF mode — 0.20251110.0
-- `third_party/cxxopts/` [cxxopts](https://github.com/jarro2783/cxxopts) (header-only) — v3.3.1
-- `third_party/libevent/` [libevent](https://github.com/libevent/libevent) event loop for LSQUIC demos — release-2.1.12-stable
-- `third_party/libjuice/` [libjuice](https://github.com/paullouisageneau/libjuice) ICE library (UDP hole punching) — v1.7.0
-- `third_party/libuv/` [libuv](https://github.com/libuv/libuv) cross‑platform event loop — v1.51.0
-- `third_party/lsquic/` [LSQUIC](https://github.com/litespeedtech/lsquic) QUIC library + demo apps — v4.3.2
-- `third_party/pjsip/` [PJSIP](https://github.com/pjsip/pjproject) only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
-- `third_party/rapidyaml/` [rapidyaml](https://github.com/biojppm/rapidyaml) YAML library — v0.10.0
-- `third_party/websocketpp/` [WebSocket++](https://github.com/zaphoyd/websocketpp) WebSocket library (header-only) — develop(b9aeec6)
+All dependencies are under `third_party/`. See [third_party/README.md](third_party/README.md).
 
 ### Targets
 
-- `src/juice_lsquic_test.cc` NAT hole‑punch (libjuice) + QUIC over libuv
-- `src/ws_echo_server.cc` WebSocket echo server (ws, port 9002)
+- `src/juice_lsquic_test.cc` NAT hole‑punch (libjuice) + QUIC (LSQUIC) over libuv; client and server run in one process
+- `src/juice_lsquic_virtual_addr.cc` Same flow as `juice_lsquic_test`, but each endpoint is assigned a virtual address (`make_virtual_address`) for its local and peer address
+- `src/ws_echo_server.cc` WebSocket echo server (ws, CLI-configured port, required)
 - `src/ws_echo_client.cc` WebSocket echo client (ws)
-- `src/wss_echo_server.cc` WebSocket echo server (wss, CLI-configured port)
+- `src/wss_echo_server.cc` WebSocket echo server (wss, CLI-configured port, required)
 - `src/wss_echo_client.cc` WebSocket echo client (wss)
 
 ## Configure & Build
 
 ```bash
-$ cmake -S . -B build
-$ cmake --build build -j 8
+$ cmake -S . -B build/example -DCUSTOM_CONFIG_ROOT="$PWD/config"
+$ cmake --build build/example -j 8
 ```
+
+`CUSTOM_CONFIG_ROOT` points to the directory holding `config.yaml`. `juice_lsquic_test` and `juice_lsquic_virtual_addr` read `stun_server.host` and `stun_server.port` from it.
+
+Alternatively, `./utils/build_example.sh` configures and builds the same directory (Debug by default, with the BoringSSL symbol prefix applied). See [Utils Scripts](#utils-scripts).
 
 ### WebSocket Echo
 
@@ -81,12 +77,18 @@ $ ./build/example/src/wss_echo_client --help
 
 ## LSQUIC Demos
 
-Build enables LSQUIC demo binaries (require libevent):
+LSQUIC demo binaries (require libevent) are enabled by default but are not part of the default build target. Build them explicitly:
+
+```bash
+$ cmake --build build/example --target echo_server echo_client http_server http_client
+```
+
+`./utils/build_example.sh` builds them as well.
 
 - Echo server (TLS):
 
 ```bash
-$ ./build/example/src/third_party/lsquic/bin/echo_server \
+$ ./build/example/third_party/lsquic/bin/echo_server \
     -s 127.0.0.1:10086 \
     -c localhost,/path/cert.crt,/path/privkey.key -L info
 ```
@@ -94,7 +96,7 @@ $ ./build/example/src/third_party/lsquic/bin/echo_server \
 - Echo client:
 
 ```bash
-$ ./build/example/src/third_party/lsquic/bin/echo_client \
+$ ./build/example/third_party/lsquic/bin/echo_client \
     -s 127.0.0.1:10086 -H localhost -L info
 ```
 
@@ -102,14 +104,14 @@ Type a line and press Enter to see echo.
 
 ## PJNATH Demo
 
-- Minimal standalone `pjnath` demo performs STUN binding and simulates two peers in one process to attempt local hairpin punching.
+- Minimal standalone `pjnath` demo that simulates two peers in one process and runs ICE between them to attempt local hairpin punching.
 - Usage:
 
   ```bash
   $ ./build/example/src/pjnath_demo
   ```
 
-The demo creates two UDP transports bound to different local ports, and each gets its `mapped=` address via STUN. Then each sends a `ping` to the other's mapped address. If the LAN/NAT supports hairpin, both sides receive packets and print them.
+The demo creates two ICE transports bound to local ports `50000` and `50001`, each using the hard-coded STUN server `stun.l.google.com:19302`. Each peer prints its candidates (`local-cand`, `new-cand`), then the two peers exchange candidates and start ICE negotiation. After a peer's negotiation succeeds, it prints `nominated local=... remote=...` and sends a `ping` to the nominated remote address. If the LAN/NAT supports hairpin, both sides receive the packets and print `[rx] from=... data=ping`. The demo exits when either peer finishes negotiation or after 30 seconds.
 
 ## BoringSSL Symbol Prefixing
 
@@ -151,7 +153,7 @@ Steps:
 
 Notes:
 
-- The symbols file is one symbol per line; lines starting with `#` are ignored.
+- The symbols file is one symbol per line; everything from `#` to the end of a line is treated as a comment and ignored.
 - You can include multiple `.a` paths (e.g., different architectures); the tool de‑duplicates symbols.
 - Prefixing is experimental in BoringSSL and may change across versions.
 
@@ -174,7 +176,7 @@ Builds iOS static libraries for project dependencies.
 - **Tip**: Run with `--help` to see all available options.
 - **Features**:
   - Builds `iphoneos` (arm64) and `iphonesimulator` (arm64, x86_64) architectures.
-  - Default deployment target: `11.0`.
+  - Default deployment target: `11.0` with Xcode earlier than 27.0, `15.0` with Xcode 27.0 and later.
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
 
 > [!IMPORTANT]
@@ -200,6 +202,13 @@ Builds Android static libraries for project dependencies.
   - Default API Level: `31` (Android 12).
   - Requires Android NDK ≥ r27d, located via `ANDROID_NDK_HOME`.
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
+
+### `utils/update_deps.py`
+
+Updates every library under `third_party/` to the latest release tag, then syncs the recorded versions in [third_party/README.md](third_party/README.md). `websocketpp` follows the `develop` branch instead.
+
+- **Usage**: `./utils/update_deps.py [options]`
+- **Tip**: Run with `--help` to see all available options. Use `--dry-run` to list the targets without changing anything.
 
 ### `utils/gen_boringssl_symbols.py`
 
