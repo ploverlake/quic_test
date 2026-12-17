@@ -3,7 +3,7 @@ format:
   line_ending: unix
 
   # Maximum rendered line width before cmakefmt wraps a call.
-  line_width: 80
+  line_width: 100
 
   # Number of spaces per indentation level when use_tabs is false.
   tab_size: 2
