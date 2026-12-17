@@ -37,8 +37,8 @@ A local NAT traversal and QUIC test workspace. It builds a simple test app that 
 - `third_party/libuv/` cross‑platform event loop — v1.51.0
 - `third_party/lsquic/` QUIC library + demo apps — v4.3.2
 - `third_party/pjsip/` only `pjlib`, `pjlib-util`, `pjnath` are used for STUN/NAT - master
-- `third_party/websocketpp/` WebSocket library (header-only) — develop(b9aeec6)
 - `third_party/rapidyaml/` YAML library — v0.10.0
+- `third_party/websocketpp/` WebSocket library (header-only) — develop(b9aeec6)
 
 ### Targets
 
@@ -200,3 +200,77 @@ Builds Android static libraries for project dependencies.
   - Default API Level: `31` (Android 12).
   - Requires Android NDK ≥ r27d, located via `ANDROID_NDK_HOME`.
   - Components built: `boringssl`, `libevent`, `libuv`, `libjuice`, `lsquic`.
+
+### `utils/gen_boringssl_symbols.py`
+
+Generates the BoringSSL exported-symbol list from one or more BoringSSL static libraries, using BoringSSL's `util/read_symbols.go`.
+
+- **Usage**: `./utils/gen_boringssl_symbols.py -o <output_file> <archive_file> [archive_file ...]`
+- **Tip**: Run with `--help` to see all available options.
+
+Before generating the symbol list:
+
+- Build first so that `libcrypto.a` and `libssl.a` exist. The build scripts in `utils/` can be used (see above).
+- The build must be in **Release** mode.
+- The build must not add a prefix to BoringSSL symbols:
+  - `build_example.sh` applies a prefix by default; pass `--no-prefix` to disable it.
+
+    ```bash
+    $ cd /path/to/quic_test
+
+    # Disable prefixing and enable release mode
+    $ ./utils/build_example.sh --no-prefix --release
+    ```
+
+  - `build_ios_libs.sh` does not add a prefix unless `--prefix` is given.
+
+    ```bash
+    $ cd /path/to/quic_test
+
+    # Default release mode and no prefixing
+    $ ./utils/build_ios_libs.sh
+    ```
+
+Examples:
+
+```bash
+$ cd /path/to/quic_test
+
+# Generate symbols for example project
+$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols.txt \
+    build/example/third_party/boringssl/libcrypto.a \
+    build/example/third_party/boringssl/libssl.a
+
+# Generate symbols for iOS arm64
+$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_ios_arm64.txt \
+    build/ios/intermediates/iphoneos-arm64/third_party/boringssl/libcrypto.a \
+    build/ios/intermediates/iphoneos-arm64/third_party/boringssl/libssl.a
+
+# Generate symbols for iOS simulator arm64
+$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_simulator_arm64.txt \
+    build/ios/intermediates/iphonesimulator-arm64/third_party/boringssl/libcrypto.a \
+    build/ios/intermediates/iphonesimulator-arm64/third_party/boringssl/libssl.a
+
+# Generate symbols for iOS simulator x86_64
+$ ./utils/gen_boringssl_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_simulator_x86_64.txt \
+    build/ios/intermediates/iphonesimulator-x86_64/third_party/boringssl/libcrypto.a \
+    build/ios/intermediates/iphonesimulator-x86_64/third_party/boringssl/libssl.a
+```
+
+### `utils/merge_symbols.py`
+
+Merges one or more exported-symbol files into a single file. Duplicate lines are removed, and the output is sorted.
+
+- **Usage**: `./utils/merge_symbols.py -o <output_file> <input_file> [input_file ...]`
+- **Tip**: Run with `--help` to see all available options.
+
+Example:
+
+```bash
+$ cd /path/to/quic_test
+
+# Merge simulator symbols
+$ ./utils/merge_symbols.py -o utils/boringssl_symbols_ios/boringssl_symbols_simulator_universal.txt \
+    utils/boringssl_symbols_ios/boringssl_symbols_simulator_arm64.txt \
+    utils/boringssl_symbols_ios/boringssl_symbols_simulator_x86_64.txt
+```
