@@ -13,10 +13,7 @@ function(get_all_targets_recursive targets dir)
     list(APPEND ${targets} ${_sub_targets})
   endforeach()
 
-  get_property(
-    current_targets
-    DIRECTORY "${abs_dir}"
-    PROPERTY BUILDSYSTEM_TARGETS)
+  get_property(current_targets DIRECTORY "${abs_dir}" PROPERTY BUILDSYSTEM_TARGETS)
   list(APPEND ${targets} ${current_targets})
   set(${targets} ${${targets}} PARENT_SCOPE)
 endfunction()
