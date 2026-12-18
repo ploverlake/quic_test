@@ -19,7 +19,8 @@ add_executable(juice_lsquic_test juice_lsquic_test.cc)
 target_include_directories(
   juice_lsquic_test
   PRIVATE
-    ${CURRENT_SSL_INCLUDES} ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libuv/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/boringssl/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libuv/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libjuice/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lsquic/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
@@ -30,8 +31,8 @@ target_link_libraries(
     ryml::ryml
     juice
     lsquic
-    ${CURRENT_SSL_LIB_ssl}
-    ${CURRENT_SSL_LIB_crypto}
+    ssl
+    crypto
     uv_a
     z
     Threads::Threads)
@@ -40,7 +41,8 @@ add_executable(juice_lsquic_virtual_addr juice_lsquic_virtual_addr.cc)
 target_include_directories(
   juice_lsquic_virtual_addr
   PRIVATE
-    ${CURRENT_SSL_INCLUDES} ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libuv/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/boringssl/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libuv/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libjuice/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lsquic/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
@@ -51,8 +53,8 @@ target_link_libraries(
     ryml::ryml
     juice
     lsquic
-    ${CURRENT_SSL_LIB_ssl}
-    ${CURRENT_SSL_LIB_crypto}
+    ssl
+    crypto
     uv_a
     z
     Threads::Threads)
@@ -61,23 +63,21 @@ add_executable(wss_echo_server wss_echo_server.cc)
 target_include_directories(
   wss_echo_server
   PRIVATE
-    ${CURRENT_SSL_INCLUDES} ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/boringssl/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/asio/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/websocketpp)
-target_link_libraries(
-  wss_echo_server
-  PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto} Threads::Threads)
+target_link_libraries(wss_echo_server PRIVATE ssl crypto Threads::Threads)
 
 add_executable(wss_echo_client wss_echo_client.cc)
 target_include_directories(
   wss_echo_client
   PRIVATE
-    ${CURRENT_SSL_INCLUDES} ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/boringssl/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cxxopts/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/asio/asio/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/websocketpp)
-target_link_libraries(
-  wss_echo_client
-  PRIVATE ${CURRENT_SSL_LIB_ssl} ${CURRENT_SSL_LIB_crypto} Threads::Threads)
+target_link_libraries(wss_echo_client PRIVATE ssl crypto Threads::Threads)
 
 add_executable(ws_echo_server ws_echo_server.cc)
 target_include_directories(
